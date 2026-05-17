@@ -1,0 +1,13 @@
+model = "gpt-5.5"
+model_reasoning_effort = "medium"
+
+[tui]
+notification_condition = "always"
+
+# -----------------------------
+# AGENTS
+# -----------------------------
+
+[agents]
+max_threads = 6
+max_depth = 1

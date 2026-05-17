@@ -1,0 +1,411 @@
+# Protaction Configuration
+
+## Purpose
+
+Protaction configuration controls automatic preview, detection, shim behavior, script policy, and CI defaults.
+
+Configuration should work at both project and user level.
+
+Users should be able to create configuration through `protaction init` without manually editing files.
+
+## Supported Files
+
+Project-level configuration should support:
+
+```text
+protaction.config.ts
+protaction.config.js
+protaction.config.json
+protaction.config.yaml
+protaction.config.yml
+```
+
+User-level configuration should support equivalent files under a platform-appropriate config directory, such as:
+
+```text
+~/.config/protaction/config.ts
+~/.config/protaction/config.js
+~/.config/protaction/config.json
+~/.config/protaction/config.yaml
+~/.config/protaction/config.yml
+```
+
+TypeScript is the preferred authoring format for ergonomics and typed editor support. JSON and YAML remain important for environments that require non-executable configuration.
+
+## Security Posture
+
+JSON and YAML configuration are data-only.
+
+TypeScript and JavaScript configuration files are executable code. Protaction must treat them as a privileged surface and load them deliberately.
+
+Rules for implementation:
+
+- never load project TS/JS configuration while running `detect` unless the user explicitly allows executable config loading
+- prefer data-only parsing when possible
+- make executable config loading visible in output
+- support a non-executable JSON fallback for high-security and CI environments
+- support a non-executable YAML fallback for teams that prefer policy-as-code readability
+- avoid requiring TS/JS config execution for baseline safety features
+
+## Precedence
+
+Configuration precedence should be:
+
+1. CLI flags
+2. Project config
+3. User config
+4. Protaction defaults
+
+Higher priority settings override lower priority settings.
+
+## Initialization
+
+`protaction init` should generate project configuration through a guided local wizard.
+
+The wizard should be safe and short. It should collect:
+
+- config format: TS, JS, JSON, YAML
+- operating mode
+- package managers to guard
+- detect enablement
+- shim guidance
+- AI-agent policy enablement
+- named agent policies
+- CI posture
+
+`protaction init --yes` should skip prompts and generate a safe default config.
+
+Default config should prefer a data-only format unless the user requests otherwise. The recommended default is YAML or JSON because they do not execute code during loading.
+
+The init command must not:
+
+- install shims automatically
+- mutate shell profiles
+- install dependencies
+- execute project code
+- make broad allow policies
+
+It may print next-step commands such as:
+
+```sh
+protaction shim --npm
+protaction preview npm install
+protaction detect
+```
+
+## Example TypeScript Config
+
+```ts
+import { defineConfig } from "protaction";
+
+export default defineConfig({
+  schemaVersion: 1,
+  mode: "warn",
+  packageManagers: {
+    npm: {
+      enabled: true,
+      preview: "auto",
+      detectBeforeScripts: ["dev", "start", "build"]
+    },
+    pnpm: {
+      enabled: true,
+      preview: "auto",
+      detectBeforeScripts: ["dev", "build"]
+    },
+    yarn: {
+      enabled: false
+    }
+  },
+  preview: {
+    mode: "interactive",
+    failClosed: true,
+    blockOnNewLifecycleScripts: true,
+    blockIfPublishedWithin: "1h",
+    warnIfPublishedWithin: "24h"
+  },
+  risk: {
+    thresholds: {
+      low: 0,
+      medium: 25,
+      high: 60,
+      critical: 90
+    },
+    graphGrowth: {
+      warnAtPercent: 25,
+      blockAtPercent: 50
+    }
+  },
+  agents: {
+    default: {
+      enabled: true,
+      mode: "strict",
+      requireHumanReviewForNewDependencies: true,
+      requireHumanReviewForNewDirectDependencies: true,
+      requireHumanReviewForLifecycleScripts: true,
+      allowDependencyAdditions: "policy-only"
+    },
+    codex: {
+      enabled: true,
+      mode: "strict",
+      requireHumanReviewForNewDependencies: true,
+      allowedPackages: ["typescript", "vitest"],
+      allowedDevDependencyGroups: ["test", "types"],
+      maxRiskScoreWithoutReview: 24
+    },
+    claudeCode: {
+      enabled: true,
+      mode: "warn",
+      requireHumanReviewForNewDependencies: true,
+      maxRiskScoreWithoutReview: 0
+    }
+  },
+  detect: {
+    enabled: true,
+    blockSeverity: "high",
+    include: ["."],
+    exclude: ["node_modules", "dist", "build", ".git"]
+  },
+  scripts: {
+    allow: [
+      {
+        package: "esbuild",
+        version: "^0.24.0",
+        script: "postinstall",
+        commandHash: "sha256:example",
+        reason: "Known native binary installer"
+      }
+    ],
+    block: [
+      {
+        commandPattern: "curl * | sh",
+        reason: "Remote shell execution"
+      }
+    ]
+  }
+});
+```
+
+## Example JSON Config
+
+```json
+{
+  "schemaVersion": 1,
+  "mode": "warn",
+  "packageManagers": {
+    "npm": {
+      "enabled": true,
+      "preview": "auto",
+      "detectBeforeScripts": ["dev", "start", "build"]
+    }
+  },
+  "preview": {
+    "mode": "interactive",
+    "failClosed": true,
+    "blockOnNewLifecycleScripts": true,
+    "blockIfPublishedWithin": "1h",
+    "warnIfPublishedWithin": "24h"
+  },
+  "risk": {
+    "thresholds": {
+      "low": 0,
+      "medium": 25,
+      "high": 60,
+      "critical": 90
+    },
+    "graphGrowth": {
+      "warnAtPercent": 25,
+      "blockAtPercent": 50
+    }
+  },
+  "agents": {
+    "default": {
+      "enabled": true,
+      "mode": "strict",
+      "requireHumanReviewForNewDependencies": true,
+      "requireHumanReviewForNewDirectDependencies": true,
+      "requireHumanReviewForLifecycleScripts": true,
+      "allowDependencyAdditions": "policy-only"
+    },
+    "codex": {
+      "enabled": true,
+      "mode": "strict",
+      "requireHumanReviewForNewDependencies": true,
+      "allowedPackages": ["typescript", "vitest"],
+      "allowedDevDependencyGroups": ["test", "types"],
+      "maxRiskScoreWithoutReview": 24
+    },
+    "claudeCode": {
+      "enabled": true,
+      "mode": "warn",
+      "requireHumanReviewForNewDependencies": true,
+      "maxRiskScoreWithoutReview": 0
+    }
+  },
+  "detect": {
+    "enabled": true,
+    "blockSeverity": "high",
+    "include": ["."],
+    "exclude": ["node_modules", "dist", "build", ".git"]
+  },
+  "scripts": {
+    "allow": [],
+    "block": [
+      {
+        "commandPattern": "curl * | sh",
+        "reason": "Remote shell execution"
+      }
+    ]
+  }
+}
+```
+
+## Example YAML Config
+
+```yaml
+schemaVersion: 1
+mode: warn
+packageManagers:
+  npm:
+    enabled: true
+    preview: auto
+    detectBeforeScripts:
+      - dev
+      - start
+      - build
+preview:
+  mode: interactive
+  failClosed: true
+  blockOnNewLifecycleScripts: true
+  blockIfPublishedWithin: 1h
+  warnIfPublishedWithin: 24h
+risk:
+  thresholds:
+    low: 0
+    medium: 25
+    high: 60
+    critical: 90
+  graphGrowth:
+    warnAtPercent: 25
+    blockAtPercent: 50
+agents:
+  default:
+    enabled: true
+    mode: strict
+    requireHumanReviewForNewDependencies: true
+    requireHumanReviewForNewDirectDependencies: true
+    requireHumanReviewForLifecycleScripts: true
+    allowDependencyAdditions: policy-only
+  codex:
+    enabled: true
+    mode: strict
+    requireHumanReviewForNewDependencies: true
+    allowedPackages:
+      - typescript
+      - vitest
+    allowedDevDependencyGroups:
+      - test
+      - types
+    maxRiskScoreWithoutReview: 24
+  claudeCode:
+    enabled: true
+    mode: warn
+    requireHumanReviewForNewDependencies: true
+    maxRiskScoreWithoutReview: 0
+detect:
+  enabled: true
+  blockSeverity: high
+  include:
+    - .
+  exclude:
+    - node_modules
+    - dist
+    - build
+    - .git
+scripts:
+  allow: []
+  block:
+    - commandPattern: "curl * | sh"
+      reason: Remote shell execution
+```
+
+## Policy Concepts
+
+### Preview Policy
+
+Controls when intercepted install/update commands trigger preview and which findings block execution.
+
+### Operating Mode
+
+Controls how Protaction reacts to policy and risk:
+
+- `monitor`: does not block; records and reports
+- `warn`: asks for confirmation only in local interactive mode
+- `strict`: blocks automatically
+
+Mode can be set globally and may later be overridden per workflow.
+
+CI never prompts. In CI, `warn` behaves as a deterministic fail when warning thresholds are met.
+
+### Freshness Policy
+
+Controls whether package versions published too recently should warn or block.
+
+Examples:
+
+- warn when a package was published less than 24 hours ago
+- block when a package was published less than 1 hour ago
+
+### Agent Policy
+
+Controls what AI coding agents may do without human review.
+
+The `agents` section should support a `default` policy and named agent policies such as:
+
+- `codex`
+- `claudeCode`
+- future agent ids
+
+Agent policy should be stricter than human-local defaults unless explicitly configured otherwise.
+
+Useful controls:
+
+- require human review for any new dependency
+- require human review for new direct dependencies
+- require human review for lifecycle scripts
+- allow dependency additions only when covered by policy
+- allow specific package names
+- allow specific dependency groups, such as testing or type tooling
+- set maximum risk score allowed without review
+- override operating mode for a specific agent
+
+An AI agent must not introduce dependencies outside its configured policy without an explicit human-review path.
+
+### Detection Policy
+
+Controls when `detect` runs automatically, which paths are scanned, and which severity threshold blocks execution.
+
+### Script Policy
+
+Allows or blocks known package lifecycle scripts and shell command patterns.
+
+Policy entries should include a human-readable reason so future reviewers understand why the decision exists.
+
+Allowed lifecycle script entries should be as narrow as practical:
+
+- package name
+- package version or version range
+- lifecycle script name
+- exact command or command hash when available
+- reason
+
+Broad package-level or global script allows should require explicit configuration and should never be the default persistence behavior.
+
+When preview finds newly introduced, changed, or unconfigured scripts, local interactive mode may let the user allow scripts once or save selected decisions back to configuration.
+
+## CI Guidance
+
+CI should prefer JSON/YAML or a reviewed TS/JS config path.
+
+CI defaults must be non-interactive. Protaction must never ask for confirmation in CI. Every run must pass or fail deterministically.
+
+If configuration cannot resolve a risk decision, Protaction should fail closed according to the configured thresholds.
