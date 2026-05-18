@@ -1,4 +1,4 @@
-import type { PackageManagerName } from "../config/types.js";
+import type { PackageManagerName, PreviewAccuracy } from "../config/types.js";
 import type { RequiredAction } from "../decision/types.js";
 import type { PolicyActor, PolicyEvaluation } from "../policy/types.js";
 import type { RiskScore } from "../scoring/types.js";
@@ -34,6 +34,8 @@ export interface LifecycleScriptChange {
   readonly script: string;
   readonly command: string;
   readonly status: "allowed by policy" | "blocked by policy" | "unconfigured" | "needs review" | "removed";
+  readonly source?: "lockfile" | "registry" | "tarball" | "unknown";
+  readonly accuracy?: PreviewAccuracy;
 }
 
 export type PreviewObservationKind = "current-lifecycle-script" | "current-non-default-registry";
@@ -43,6 +45,7 @@ export interface PreviewObservation {
   readonly kind: PreviewObservationKind;
   readonly packageName: string;
   readonly version?: string;
+  readonly workspace?: string;
   readonly evidence: string;
   readonly severity: PreviewObservationSeverity;
   readonly attributableToCurrentOperation: false;
@@ -53,6 +56,7 @@ export interface PreviewPlan {
   readonly actor: PolicyActor;
   readonly mode: string;
   readonly packageManager: PackageManagerName;
+  readonly accuracy: PreviewAccuracy;
   readonly newDirectDependencies: readonly DependencyAddition[];
   readonly newTransitiveDependencies: readonly DependencyAddition[];
   readonly updatedPackages: readonly DependencyUpdate[];

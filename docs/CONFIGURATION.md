@@ -118,6 +118,7 @@ export default defineConfig({
   },
   preview: {
     mode: "interactive",
+    accuracy: "basic",
     failClosed: true,
     blockOnNewLifecycleScripts: true,
     blockIfPublishedWithin: "1h",
@@ -200,6 +201,7 @@ export default defineConfig({
   },
   "preview": {
     "mode": "interactive",
+    "accuracy": "basic",
     "failClosed": true,
     "blockOnNewLifecycleScripts": true,
     "blockIfPublishedWithin": "1h",
@@ -258,6 +260,18 @@ export default defineConfig({
   }
 }
 ```
+
+## Preview Accuracy
+
+`preview.accuracy` controls how far Protaction goes when discovering lifecycle scripts.
+
+- `basic` is local, offline, and fast. It parses manifests and supported lockfiles, including `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, and Yarn classic `yarn.lock`. It never contacts registries and never downloads tarballs.
+- `intermediate` starts from parsed lockfiles and queries registry metadata for package scripts. It uses bounded concurrency, in-memory cache keys scoped by registry URL and package version, and request timeouts.
+- `advanced` starts from parsed lockfiles, queries registry metadata when useful, then downloads resolved tarballs and reads `package/package.json` without executing package code. It verifies integrity when lockfile or registry metadata provides it.
+
+Higher accuracy levels can use network access. Protaction sends `NPM_TOKEN` or `NODE_AUTH_TOKEN` as a bearer token when present, but redacts tokens from output, errors, and cache keys.
+
+If the configured accuracy cannot be achieved and `preview.failClosed` is enabled, CI and non-interactive guard runs fail closed.
 
 ## Example YAML Config
 

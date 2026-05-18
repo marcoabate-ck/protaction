@@ -4,6 +4,7 @@ export type PackageManagerName = "npm" | "pnpm" | "yarn";
 export type DetectionSeverity = "low" | "medium" | "high" | "critical";
 export type PreviewMode = "auto" | "interactive" | "off";
 export type DependencyAdditionPolicy = "policy-only" | "review" | "allow";
+export type PreviewAccuracy = "basic" | "intermediate" | "advanced";
 
 export interface PackageManagerConfig {
   readonly enabled: boolean;
@@ -13,6 +14,7 @@ export interface PackageManagerConfig {
 
 export interface PreviewConfig {
   readonly mode: "interactive" | "non-interactive";
+  readonly accuracy: PreviewAccuracy;
   readonly failClosed: boolean;
   readonly blockOnNewLifecycleScripts: boolean;
   readonly blockIfPublishedWithin: string;

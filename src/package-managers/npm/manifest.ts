@@ -12,6 +12,7 @@ export interface PackageJsonManifest {
 export interface NpmLockPackage {
   readonly version?: string;
   readonly resolved?: string;
+  readonly integrity?: string;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly devDependencies?: Readonly<Record<string, string>>;
   readonly optionalDependencies?: Readonly<Record<string, string>>;
@@ -30,12 +31,16 @@ export interface NpmProjectSnapshot {
 }
 
 export function readNpmProjectSnapshot(cwd: string): NpmProjectSnapshot {
-  const manifestPath = join(cwd, "package.json");
   const lockfilePath = join(cwd, "package-lock.json");
+  const shrinkwrapPath = join(cwd, "npm-shrinkwrap.json");
 
   return {
     manifest: readPackageJsonManifest(cwd),
-    lockfile: existsSync(lockfilePath) ? readJsonFile<NpmPackageLock>(lockfilePath) : null
+    lockfile: existsSync(lockfilePath)
+      ? readJsonFile<NpmPackageLock>(lockfilePath)
+      : existsSync(shrinkwrapPath)
+        ? readJsonFile<NpmPackageLock>(shrinkwrapPath)
+        : null
   };
 }
 

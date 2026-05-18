@@ -1,20 +1,19 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { loadConfig } from "../config/loader.js";
 import type { PackageManagerName } from "../config/types.js";
 import type { PackageManagerCommandClassification } from "../package-managers/common/classify.js";
-import {
-  readNpmProjectSnapshot,
-  readPackageJsonManifest,
-  type NpmLockPackage,
-  type PackageJsonManifest
-} from "../package-managers/npm/manifest.js";
+import type { PackageJsonManifest } from "../package-managers/npm/manifest.js";
 import { evaluatePolicy } from "../policy/evaluate.js";
 import type { PolicyActor } from "../policy/types.js";
 import { requiredActionForPolicyDecision } from "../decision/required-action.js";
 import { ScoringReasonIds, reason } from "../scoring/reasons.js";
 import { scoreRisk } from "../scoring/scoring.js";
 import type { RiskReason } from "../scoring/types.js";
+import {
+  enrichPackagesForAccuracy,
+  readProjectSnapshot,
+  type LockfileReliability,
+  type NormalizedPackage
+} from "./artifacts.js";
 import type {
   DependencyAddition,
   LifecycleScriptChange,
@@ -24,7 +23,6 @@ import type {
 } from "./types.js";
 
 const defaultRegistry = "https://registry.npmjs.org";
-const lifecycleScriptNames = new Set(["preinstall", "install", "postinstall", "prepare"]);
 
 export interface BuildStaticPreviewOptions {
   readonly cwd: string;
@@ -43,32 +41,43 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
   const currentDirectDependencyNames = new Set(Object.keys(collectDirectDependencies(snapshot.manifest)));
   const requestedDependencies = options.classification.packageSpecs.map(parsePackageSpec);
   const manifestMissingFromLock = snapshot.lockfileReliability === "authoritative"
-    ? dependenciesMissingFromLock(snapshot.lockfilePackages, currentDirectDependencyNames)
+    ? dependenciesMissingFromLock(snapshot.packages, currentDirectDependencyNames)
     : [];
   const newDirectDependencies = uniqueDependencies([...requestedDependencies, ...manifestMissingFromLock]);
   const currentPackageCount = snapshot.lockfileReliability === "authoritative"
-    ? countLockPackages(snapshot.lockfilePackages)
+    ? snapshot.packages.length
     : 0;
   const plannedPackageCount = snapshot.lockfileReliability === "authoritative"
     ? currentPackageCount + newDirectDependencies.length
     : currentPackageCount;
+  const limitations = [...snapshot.limitations];
+  const inspectedPackages = await enrichPackagesForAccuracy(
+    snapshot.packages,
+    loadedConfig.config.preview.accuracy,
+    limitations
+  );
+  const accuracyDegraded = loadedConfig.config.preview.accuracy !== "basic" && limitations.length > snapshot.limitations.length;
   const baselineObservations = snapshot.lockfileReliability === "authoritative"
-    ? detectBaselineObservations(snapshot.lockfilePackages)
+    ? detectBaselineObservations(inspectedPackages)
     : [];
   const registryChanges: readonly RegistryChange[] = [];
-  const scriptsAdded: readonly LifecycleScriptChange[] = [];
-  const limitations = buildLimitations(
+  const scriptsAdded = detectLifecycleScriptChanges(
+    inspectedPackages.filter((item) => requestedDependencies.some((dependency) => dependency.name === item.name)),
+    loadedConfig.config.preview.accuracy
+  );
+  limitations.push(...buildLimitations(
     options.packageManager,
     options.classification.packageSpecs.length,
-    hasPrimaryLockfile(options.cwd, options.packageManager),
+    snapshot.lockfilePath !== undefined,
     snapshot.lockfileReliability
-  );
+  ));
   const scoringReasons = buildScoringReasons(
     newDirectDependencies,
     registryChanges,
     scriptsAdded,
     limitations,
-    snapshot.lockfileReliability
+    snapshot.lockfileReliability,
+    accuracyDegraded
   );
   const risk = scoreRisk({
     thresholds: loadedConfig.config.risk.thresholds,
@@ -78,6 +87,8 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
     packageManager: options.packageManager,
     classification: options.classification,
     lockfileReliability: snapshot.lockfileReliability,
+    accuracy: loadedConfig.config.preview.accuracy,
+    accuracyDegraded,
     failClosed: loadedConfig.config.preview.failClosed,
     ci: options.ci,
     interactive: options.interactive
@@ -101,6 +112,7 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
     actor: options.actor,
     mode: policy.mode,
     packageManager: options.packageManager,
+    accuracy: loadedConfig.config.preview.accuracy,
     newDirectDependencies,
     newTransitiveDependencies: [],
     updatedPackages: [],
@@ -127,37 +139,15 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
   };
 }
 
-type LockfileReliability = "authoritative" | "unsupported";
-
-interface ProjectPreviewSnapshot {
-  readonly manifest: PackageJsonManifest;
-  readonly lockfilePackages?: Readonly<Record<string, NpmLockPackage>>;
-  readonly lockfileReliability: LockfileReliability;
-}
-
 interface BuildHardBlocksOptions {
   readonly packageManager: PackageManagerName;
   readonly classification: PackageManagerCommandClassification;
   readonly lockfileReliability: LockfileReliability;
+  readonly accuracy: string;
+  readonly accuracyDegraded: boolean;
   readonly failClosed: boolean;
   readonly ci?: boolean;
   readonly interactive?: boolean;
-}
-
-function readProjectSnapshot(cwd: string, packageManager: PackageManagerName): ProjectPreviewSnapshot {
-  if (packageManager === "npm") {
-    const snapshot = readNpmProjectSnapshot(cwd);
-    return {
-      manifest: snapshot.manifest,
-      lockfilePackages: snapshot.lockfile?.packages,
-      lockfileReliability: "authoritative"
-    };
-  }
-
-  return {
-    manifest: readPackageJsonManifest(cwd),
-    lockfileReliability: "unsupported"
-  };
 }
 
 function buildHardBlocks(options: BuildHardBlocksOptions): readonly string[] {
@@ -168,11 +158,11 @@ function buildHardBlocks(options: BuildHardBlocksOptions): readonly string[] {
   }
 
   if (
-    options.lockfileReliability === "unsupported" &&
+    (options.lockfileReliability === "unsupported" || options.accuracyDegraded) &&
     options.failClosed &&
     (options.ci === true || options.interactive !== true)
   ) {
-    hardBlocks.push(`${options.packageManager} lockfile preview is unsupported, so fail-closed preview policy blocks this non-interactive run.`);
+    hardBlocks.push(`${options.packageManager} preview cannot satisfy ${options.accuracy} accuracy, so fail-closed preview policy blocks this non-interactive run.`);
   }
 
   return hardBlocks;
@@ -208,15 +198,12 @@ function parsePackageSpec(spec: string): DependencyAddition {
 }
 
 function dependenciesMissingFromLock(
-  packages: Readonly<Record<string, NpmLockPackage>> | undefined,
+  packages: readonly NormalizedPackage[],
   directDependencyNames: ReadonlySet<string>
 ): readonly DependencyAddition[] {
-  if (packages === undefined) {
-    return [...directDependencyNames].map((name) => ({ name, version: "unknown" }));
-  }
-
+  const packageNames = new Set(packages.map((item) => item.name));
   return [...directDependencyNames]
-    .filter((name) => packages[`node_modules/${name}`] === undefined)
+    .filter((name) => !packageNames.has(name))
     .map((name) => ({ name, version: "unknown" }));
 }
 
@@ -236,16 +223,8 @@ function uniqueDependencies(dependencies: readonly DependencyAddition[]): readon
   return unique.sort((left, right) => left.name.localeCompare(right.name));
 }
 
-function countLockPackages(packages: Readonly<Record<string, NpmLockPackage>> | undefined): number {
-  if (packages === undefined) {
-    return 0;
-  }
-
-  return Object.keys(packages).filter((path) => path.startsWith("node_modules/")).length;
-}
-
 function detectBaselineObservations(
-  packages: Readonly<Record<string, NpmLockPackage>> | undefined
+  packages: readonly NormalizedPackage[]
 ): readonly PreviewObservation[] {
   return [
     ...detectCurrentNonDefaultRegistries(packages),
@@ -254,17 +233,14 @@ function detectBaselineObservations(
 }
 
 function detectCurrentNonDefaultRegistries(
-  packages: Readonly<Record<string, NpmLockPackage>> | undefined
+  packages: readonly NormalizedPackage[]
 ): readonly PreviewObservation[] {
-  if (packages === undefined) {
-    return [];
-  }
-
-  return Object.entries(packages)
-    .filter(([path, item]) => path.startsWith("node_modules/") && item.resolved !== undefined)
-    .map(([path, item]) => ({
-      packageName: path.replace(/^node_modules\//, ""),
+  return packages
+    .filter((item) => item.resolved !== undefined)
+    .map((item) => ({
+      packageName: item.name,
       version: item.version,
+      workspace: item.workspace,
       evidence: `resolved from ${registryOrigin(item.resolved ?? defaultRegistry)}`,
       severity: "warning" as const,
       kind: "current-non-default-registry" as const,
@@ -284,29 +260,16 @@ function registryOrigin(resolved: string): string {
 }
 
 function detectCurrentLifecycleScripts(
-  packages: Readonly<Record<string, NpmLockPackage>> | undefined
+  packages: readonly NormalizedPackage[]
 ): readonly PreviewObservation[] {
-  if (packages === undefined) {
-    return [];
-  }
-
   const observations: PreviewObservation[] = [];
-  for (const [path, item] of Object.entries(packages)) {
-    if (!path.startsWith("node_modules/")) {
-      continue;
-    }
-
-    const packageName = path.replace(/^node_modules\//, "");
-    const version = item.version ?? "unknown";
+  for (const item of packages) {
     for (const [script, command] of Object.entries(item.scripts ?? {})) {
-      if (!lifecycleScriptNames.has(script)) {
-        continue;
-      }
-
       observations.push({
         kind: "current-lifecycle-script",
-        packageName,
-        version,
+        packageName: item.name,
+        version: item.version,
+        workspace: item.workspace,
         evidence: `${script}: ${command}`,
         severity: "warning",
         attributableToCurrentOperation: false
@@ -316,8 +279,9 @@ function detectCurrentLifecycleScripts(
     if (item.hasInstallScript === true && item.scripts === undefined) {
       observations.push({
         kind: "current-lifecycle-script",
-        packageName,
-        version,
+        packageName: item.name,
+        version: item.version,
+        workspace: item.workspace,
         evidence: "install: unknown install script from lockfile metadata",
         severity: "warning",
         attributableToCurrentOperation: false
@@ -326,6 +290,23 @@ function detectCurrentLifecycleScripts(
   }
 
   return observations.sort((left, right) => `${left.packageName}:${left.evidence}`.localeCompare(`${right.packageName}:${right.evidence}`));
+}
+
+function detectLifecycleScriptChanges(
+  packages: readonly NormalizedPackage[],
+  accuracy: "basic" | "intermediate" | "advanced"
+): readonly LifecycleScriptChange[] {
+  return packages.flatMap((item) =>
+    Object.entries(item.scripts ?? {}).map(([script, command]) => ({
+      packageName: item.name,
+      version: item.version,
+      script,
+      command,
+      status: "needs review" as const,
+      source: item.source,
+      accuracy
+    }))
+  );
 }
 
 function buildLimitations(
@@ -360,7 +341,8 @@ function buildScoringReasons(
   registryChanges: readonly RegistryChange[],
   scriptsAdded: readonly LifecycleScriptChange[],
   limitations: readonly string[],
-  lockfileReliability: LockfileReliability
+  lockfileReliability: LockfileReliability,
+  accuracyDegraded: boolean
 ): readonly RiskReason[] {
   return [
     ...newDirectDependencies.map((dependency) =>
@@ -372,11 +354,15 @@ function buildScoringReasons(
           reason(ScoringReasonIds.previewDeltaUnreliable, 20, "Dependency deltas are limited to explicit package specs.")
         ]
       : []),
+    ...(accuracyDegraded
+      ? [reason(ScoringReasonIds.previewAccuracyDegraded, 30, "Requested preview accuracy could not be fully satisfied.")]
+      : []),
+    ...limitations.flatMap((limitation) => specificReasonForLimitation(limitation)),
     ...registryChanges.map((change) =>
       reason(ScoringReasonIds.registryChanged, 30, `${change.packageName} ${change.from} -> ${change.to}`)
     ),
     ...scriptsAdded.map((script) =>
-      reason(ScoringReasonIds.lifecycleScriptNew, 25, `${script.packageName}@${script.version} ${script.script}`)
+      reason(lifecycleReasonId(script.source), 25, `${script.packageName}@${script.version} ${script.script}`)
     ),
     ...scriptsAdded.map((script) =>
       reason(ScoringReasonIds.lifecycleScriptUnconfigured, 15, `${script.packageName}@${script.version} ${script.script}`)
@@ -387,8 +373,36 @@ function buildScoringReasons(
   ];
 }
 
-function hasPrimaryLockfile(cwd: string, packageManager: PackageManagerName): boolean {
-  return existsSync(join(cwd, lockfileName(packageManager)));
+function lifecycleReasonId(source: LifecycleScriptChange["source"]): string {
+  if (source === "registry") {
+    return ScoringReasonIds.previewLifecycleRegistry;
+  }
+
+  if (source === "tarball") {
+    return ScoringReasonIds.previewLifecycleTarball;
+  }
+
+  return ScoringReasonIds.previewLifecycleLockfile;
+}
+
+function specificReasonForLimitation(limitation: string): readonly RiskReason[] {
+  if (limitation.includes("Registry metadata unavailable")) {
+    return [reason(ScoringReasonIds.previewRegistryMetadataUnavailable, 20, limitation)];
+  }
+
+  if (limitation.includes("Tarball integrity mismatch")) {
+    return [reason(ScoringReasonIds.previewTarballIntegrityMismatch, 60, limitation)];
+  }
+
+  if (limitation.includes("Tarball integrity missing")) {
+    return [reason(ScoringReasonIds.previewTarballIntegrityMissing, 20, limitation)];
+  }
+
+  if (limitation.includes("Tarball unavailable")) {
+    return [reason(ScoringReasonIds.previewTarballUnavailable, 30, limitation)];
+  }
+
+  return [];
 }
 
 function lockfileName(packageManager: PackageManagerName): string {
