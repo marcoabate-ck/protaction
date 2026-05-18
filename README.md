@@ -212,7 +212,7 @@ This project uses Node.js, TypeScript, Vitest, and pnpm.
 The repository pins pnpm through `packageManager` and `.nvmrc`. The workspace also sets:
 
 - `minimumReleaseAge: 1440`, delaying newly published packages by 24 hours, including transitives.
-- `onlyBuiltDependencies: [esbuild]`, so dependency lifecycle/build scripts are not broadly pre-approved. `esbuild` is narrowly allowed because Protaction uses it to build the release bundle.
+- `allowBuilds: { esbuild: true }`, so dependency lifecycle/build scripts are not broadly pre-approved. `esbuild` is narrowly allowed because Protaction uses it to build the release bundle.
 
 Set up a checkout:
 

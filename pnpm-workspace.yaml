@@ -7,5 +7,5 @@ minimumReleaseAge: 1440
 
 # Do not pre-approve dependency lifecycle/build scripts broadly. esbuild is
 # narrowly approved because Protaction uses it to build release artifacts.
-onlyBuiltDependencies:
-  - esbuild
+allowBuilds:
+  esbuild: true
