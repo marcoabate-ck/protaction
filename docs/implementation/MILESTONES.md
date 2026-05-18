@@ -110,7 +110,7 @@ Done when:
 
 ## M9: Release And Distribution
 
-Status: planned.
+Status: completed on 2026-05-18.
 
 Decisions:
 
@@ -122,13 +122,13 @@ Decisions:
 
 Done when:
 
-- [ ] GitHub Actions CI tests, builds, lints, and typechecks pull requests and pushes
-- [ ] Release workflow publishes tagged releases only
-- [ ] npm registry publishing uses trusted publishing/OIDC with provenance
-- [ ] Release workflow builds a self-contained CLI bundle artifact
-- [ ] GitHub Release uploads bundle, npm tarball, install script, and SHA-256 checksums
-- [ ] Homebrew formula installs Protaction from a release artifact and verifies checksum
-- [ ] `install.sh` installs from GitHub Releases, verifies checksum, does not silently mutate shell profiles, and supports uninstall guidance
-- [ ] README documents npm, Homebrew, and curl installer paths
-- [ ] Release workflow is protected by an approval environment
-- [ ] Package dry-run and release smoke tests pass in CI
+- [x] GitHub Actions CI tests, builds, lints, and typechecks pull requests and pushes
+- [x] Release workflow publishes tagged releases only
+- [x] npm registry publishing uses trusted publishing/OIDC with provenance
+- [x] Release workflow builds a self-contained CLI bundle artifact
+- [x] GitHub Release uploads bundle, npm tarball, install script, and SHA-256 checksums
+- [x] Homebrew formula installs Protaction from a release artifact and verifies checksum
+- [x] `install.sh` installs from GitHub Releases, verifies checksum, does not silently mutate shell profiles, and supports uninstall guidance
+- [x] README documents npm, Homebrew, and curl installer paths
+- [x] Release workflow is protected by an approval environment
+- [x] Package dry-run and release smoke tests pass in CI

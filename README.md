@@ -14,9 +14,29 @@ Repository: [marcoabate-ck/protaction](https://github.com/marcoabate-ck/protacti
 This repository pins pnpm through `packageManager` and `.nvmrc`. The workspace also sets:
 
 - `minimumReleaseAge: 1440`, delaying newly published packages by 24 hours, including transitives.
-- `onlyBuiltDependencies: []`, so dependency lifecycle/build scripts are not pre-approved.
+- `onlyBuiltDependencies: [esbuild]`, so dependency lifecycle/build scripts are not broadly pre-approved. `esbuild` is narrowly allowed because Protaction uses it to build the release bundle.
 
 ## Install
+
+From npm:
+
+```sh
+npm install -g protaction
+```
+
+From Homebrew after a release has published `Formula/protaction.rb`:
+
+```sh
+brew install marcoabate-ck/protaction/protaction
+```
+
+From GitHub Releases with checksum verification:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/marcoabate-ck/protaction/main/install.sh | sh
+```
+
+The shell installer downloads `protaction.mjs` from GitHub Releases, verifies `protaction.mjs.sha256`, installs into `~/.protaction/bin`, and prints PATH instructions. It does not mutate shell profiles.
 
 From a checkout:
 
@@ -31,6 +51,19 @@ After publishing, the package is intended to expose:
 ```sh
 protaction --help
 ```
+
+## Release
+
+Releases are tag-driven. A tag such as `v0.1.0` runs `.github/workflows/release.yml`, which:
+
+- tests, builds, lints, and typechecks;
+- builds the self-contained `release/protaction.mjs` bundle;
+- creates SHA-256 checksum files;
+- renders `Formula/protaction.rb`;
+- publishes to npm with provenance through trusted publishing/OIDC;
+- uploads release assets to GitHub Releases.
+
+The release jobs use the protected `release` environment.
 
 ## Quickstart
 

@@ -55,3 +55,12 @@
 - [x] license set
 - [x] version set
 - [x] npm package dry-run reviewed
+
+## Release And Distribution
+
+- [x] CI tests, builds, lints, typechecks, bundles, and smoke-tests the CLI
+- [x] release workflow is tag-driven and protected by the `release` environment
+- [x] npm publish uses provenance/OIDC
+- [x] GitHub Release assets include bundle, npm tarball, install script, Homebrew formula, and SHA-256 checksums
+- [x] `install.sh` verifies checksums and does not mutate shell profiles
+- [x] Homebrew formula installs the release bundle with checksum verification

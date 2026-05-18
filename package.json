@@ -22,8 +22,11 @@
   ],
   "scripts": {
     "build": "node scripts/clean-dist.mjs && tsc -p tsconfig.build.json",
+    "build:bundle": "node scripts/build-bundle.mjs",
+    "checksum:release": "node scripts/checksum-release.mjs",
     "lint": "tsc -p tsconfig.json --noEmit",
     "pack:dry-run": "pnpm pack --dry-run",
+    "render:homebrew": "node scripts/render-homebrew-formula.mjs",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
@@ -44,6 +47,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.12.4",
+    "esbuild": "^0.28.0",
     "typescript": "^6.0.3",
     "vitest": "^4.1.6"
   },
