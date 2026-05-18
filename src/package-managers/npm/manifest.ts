@@ -1,0 +1,44 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+export interface PackageJsonManifest {
+  readonly dependencies?: Readonly<Record<string, string>>;
+  readonly devDependencies?: Readonly<Record<string, string>>;
+  readonly optionalDependencies?: Readonly<Record<string, string>>;
+  readonly peerDependencies?: Readonly<Record<string, string>>;
+  readonly scripts?: Readonly<Record<string, string>>;
+}
+
+export interface NpmLockPackage {
+  readonly version?: string;
+  readonly resolved?: string;
+  readonly dependencies?: Readonly<Record<string, string>>;
+  readonly devDependencies?: Readonly<Record<string, string>>;
+  readonly optionalDependencies?: Readonly<Record<string, string>>;
+  readonly peerDependencies?: Readonly<Record<string, string>>;
+  readonly scripts?: Readonly<Record<string, string>>;
+  readonly hasInstallScript?: boolean;
+}
+
+export interface NpmPackageLock {
+  readonly packages?: Readonly<Record<string, NpmLockPackage>>;
+}
+
+export interface NpmProjectSnapshot {
+  readonly manifest: PackageJsonManifest;
+  readonly lockfile: NpmPackageLock | null;
+}
+
+export function readNpmProjectSnapshot(cwd: string): NpmProjectSnapshot {
+  const manifestPath = join(cwd, "package.json");
+  const lockfilePath = join(cwd, "package-lock.json");
+
+  return {
+    manifest: existsSync(manifestPath) ? readJsonFile<PackageJsonManifest>(manifestPath) : {},
+    lockfile: existsSync(lockfilePath) ? readJsonFile<NpmPackageLock>(lockfilePath) : null
+  };
+}
+
+function readJsonFile<T>(filePath: string): T {
+  return JSON.parse(readFileSync(filePath, "utf8")) as T;
+}

@@ -1,0 +1,55 @@
+import type { PolicyActor, PolicyEvaluation } from "../policy/types.js";
+import type { RiskScore } from "../scoring/types.js";
+
+export interface DependencyAddition {
+  readonly name: string;
+  readonly version: string;
+}
+
+export interface DependencyUpdate {
+  readonly name: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+export interface RegistryChange {
+  readonly packageName: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+export interface DependencyGraphChange {
+  readonly before: number;
+  readonly after: number;
+  readonly added: number;
+  readonly percent: number;
+  readonly anomalous: boolean;
+}
+
+export interface LifecycleScriptChange {
+  readonly packageName: string;
+  readonly version: string;
+  readonly script: string;
+  readonly command: string;
+  readonly status: "allowed by policy" | "blocked by policy" | "unconfigured" | "needs review" | "removed";
+}
+
+export interface PreviewPlan {
+  readonly command: readonly string[];
+  readonly actor: PolicyActor;
+  readonly mode: string;
+  readonly packageManager: "npm";
+  readonly newDirectDependencies: readonly DependencyAddition[];
+  readonly newTransitiveDependencies: readonly DependencyAddition[];
+  readonly updatedPackages: readonly DependencyUpdate[];
+  readonly removedPackages: readonly DependencyAddition[];
+  readonly registryChanges: readonly RegistryChange[];
+  readonly dependencyGraph: DependencyGraphChange;
+  readonly scriptsAdded: readonly LifecycleScriptChange[];
+  readonly scriptsRemoved: readonly LifecycleScriptChange[];
+  readonly scriptsUpdated: readonly LifecycleScriptChange[];
+  readonly decisionRequired: readonly LifecycleScriptChange[];
+  readonly risk: RiskScore;
+  readonly policy: PolicyEvaluation;
+  readonly limitations: readonly string[];
+}

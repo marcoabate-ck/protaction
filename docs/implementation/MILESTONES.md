@@ -52,15 +52,15 @@ Done when:
 
 ## M4: npm Preview
 
-Status: not started.
+Status: completed on 2026-05-18.
 
 Done when:
 
-- [ ] `protaction preview npm install` builds a preview plan
-- [ ] dependency categories render correctly
-- [ ] lifecycle script deltas render correctly
-- [ ] registry changes and graph growth are represented
-- [ ] policy and scoring affect decision
+- [x] `protaction preview npm install` builds a preview plan
+- [x] dependency categories render correctly
+- [x] lifecycle script deltas render correctly
+- [x] registry changes and graph growth are represented
+- [x] policy and scoring affect decision
 
 ## M5: Detect
 
