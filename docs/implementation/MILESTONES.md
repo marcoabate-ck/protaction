@@ -40,15 +40,15 @@ Done when:
 
 ## M3: Policy And Scoring
 
-Status: not started.
+Status: completed on 2026-05-18.
 
 Done when:
 
-- [ ] `monitor`, `warn`, `strict` are implemented
-- [ ] CI pass/fail behavior is implemented
-- [ ] risk score and reason ids are deterministic
-- [ ] agent policies work
-- [ ] unknown AI agents use `agents.default`
+- [x] `monitor`, `warn`, `strict` are implemented
+- [x] CI pass/fail behavior is implemented
+- [x] risk score and reason ids are deterministic
+- [x] agent policies work
+- [x] unknown AI agents use `agents.default`
 
 ## M4: npm Preview
 
