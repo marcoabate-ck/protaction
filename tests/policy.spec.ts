@@ -57,6 +57,22 @@ describe("policy evaluation", () => {
     expect(evaluation.reasons.map((reason) => reason.id)).toContain("policy.mode.strict.threshold");
   });
 
+  it("blocks hard block policy regardless of score", () => {
+    const config = withMode("monitor");
+    const evaluation = evaluatePolicy({
+      config,
+      actor: { kind: "human" },
+      interactive: true,
+      subject: {
+        risk: score(config, 0),
+        hardBlocks: ["Forbidden registry"]
+      }
+    });
+
+    expect(evaluation.decision).toBe("block");
+    expect(evaluation.reasons.map((reason) => reason.id)).toContain("policy.hard_block");
+  });
+
   it("applies named agent policy for new dependencies", () => {
     const config = createDefaultConfig();
     const evaluation = evaluatePolicy({

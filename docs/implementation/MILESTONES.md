@@ -97,13 +97,13 @@ Done when:
 
 ## M8: Production Candidate
 
-Status: not started.
+Status: completed on 2026-05-18.
 
 Done when:
 
-- [ ] all tests pass
-- [ ] build passes
-- [ ] lint/typecheck pass
-- [ ] README describes install and usage
-- [ ] package metadata is publish-ready
-- [ ] production checklist is complete
+- [x] all tests pass
+- [x] build passes
+- [x] lint/typecheck pass
+- [x] README describes install and usage
+- [x] package metadata is publish-ready
+- [x] production checklist is complete

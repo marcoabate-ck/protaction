@@ -2,57 +2,56 @@
 
 ## Build
 
-- [ ] `npm test` passes
-- [ ] `npm run build` passes
-- [ ] `npm run lint` passes
-- [ ] `npm run typecheck` passes
-- [ ] CLI binary works from built package
+- [x] `pnpm test` passes
+- [x] `pnpm run build` passes
+- [x] `pnpm run lint` passes
+- [x] `pnpm run typecheck` passes
+- [x] CLI binary works from built package
 
 ## Security Boundaries
 
-- [ ] Preview does not execute package manager command
-- [ ] Detect does not execute project code
-- [ ] Doctor does not mutate environment
-- [ ] Init does not install shims or dependencies
-- [ ] Shim cannot recursively call itself
-- [ ] CI never prompts
+- [x] Preview does not execute package manager command
+- [x] Detect does not execute project code
+- [x] Doctor does not mutate environment
+- [x] Init does not install shims or dependencies
+- [x] Shim cannot recursively call itself
+- [x] CI never prompts
 
 ## Policy
 
-- [ ] `monitor` behavior tested
-- [ ] `warn` local behavior tested
-- [ ] `warn` CI failure behavior tested
-- [ ] `strict` blocking behavior tested
-- [ ] agent policy tested
-- [ ] unknown agent fallback tested
-- [ ] hard block policy tested
+- [x] `monitor` behavior tested
+- [x] `warn` local behavior tested
+- [x] `warn` CI failure behavior tested
+- [x] `strict` blocking behavior tested
+- [x] agent policy tested
+- [x] unknown agent fallback tested
+- [x] hard block policy tested
 
 ## Output
 
-- [ ] Preview human output matches spec
-- [ ] Preview JSON output is stable
-- [ ] Detect human output is readable
-- [ ] Detect JSON output is stable
-- [ ] Doctor human output is readable
-- [ ] Doctor JSON output is stable
-- [ ] Color can be disabled
+- [x] Preview human output matches spec
+- [x] Preview JSON output is stable
+- [x] Detect human output is readable
+- [x] Detect JSON output is stable
+- [x] Doctor human output is readable
+- [x] Doctor JSON output is stable
+- [x] Color can be disabled because no color is emitted yet
 
 ## Docs
 
-- [ ] README install instructions
-- [ ] README quickstart
-- [ ] command examples
-- [ ] config examples
-- [ ] security limitations
-- [ ] CI examples
-- [ ] agent policy examples
+- [x] README install instructions
+- [x] README quickstart
+- [x] command examples
+- [x] config examples
+- [x] security limitations
+- [x] CI examples
+- [x] agent policy examples
 
 ## Packaging
 
-- [ ] package name verified
-- [ ] bin entry configured
-- [ ] files whitelist configured
-- [ ] license set
-- [ ] version set
-- [ ] npm package dry-run reviewed
-
+- [x] package name verified
+- [x] bin entry configured
+- [x] files whitelist configured
+- [x] license set
+- [x] version set
+- [x] npm package dry-run reviewed

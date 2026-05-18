@@ -1,48 +1,154 @@
 # Protaction
 
-An AI-first CLI designed to help prevent supply chain disruptions in local and CI package manager workflows.
+Protaction is a terminal-first Node.js/TypeScript CLI for safer package manager workflows. It previews package manager operations before execution, scans local codebases for suspicious execution paths, and can install explicit package manager shims for ongoing protection.
 
-Protaction acts as a protective wrapper around package managers. Before a command such as `npm install` is executed for real, users and AI agents can run:
+It is designed for local developers, CI, platform teams, and AI coding agents that need deterministic guardrails around dependency changes and lifecycle scripts.
+
+## Requirements
+
+- Node.js `>=22.13.0`
+- pnpm `11.1.2`
+
+This repository pins pnpm through `packageManager` and `.nvmrc`. The workspace also sets:
+
+- `minimumReleaseAge: 1440`, delaying newly published packages by 24 hours, including transitives.
+- `onlyBuiltDependencies: []`, so dependency lifecycle/build scripts are not pre-approved.
+
+## Install
+
+From a checkout:
+
+```sh
+pnpm install
+pnpm run build
+pnpm link --global
+```
+
+After publishing, the package is intended to expose:
+
+```sh
+protaction --help
+```
+
+## Quickstart
+
+Create a conservative data-only config:
+
+```sh
+protaction init --yes
+```
+
+Preview a package manager operation without executing the package manager:
 
 ```sh
 protaction preview npm install
+protaction preview pnpm add react
+protaction preview yarn add react
 ```
 
-The CLI reconstructs the intended dependency and lifecycle impact, highlights scripts or package changes that may run, and lets the operator decide whether to continue, block, or selectively allow risky actions.
-
-Protaction also provides local codebase detection for suspicious scripts and obfuscated code:
+Scan the current project without executing project code:
 
 ```sh
 protaction detect
+protaction detect --json
 ```
 
-`detect` scans project files before the developer or an AI agent runs application scripts, helping identify hidden payloads in places such as package scripts, framework config files, and build tooling.
-
-For users who want ongoing protection, Protaction can install package manager shims:
-
-```sh
-protaction shim --npm
-```
-
-After a shim is enabled, familiar package manager commands can be routed through Protaction automatically according to project or user configuration.
-
-Protaction can also apply agent-specific policy for AI coding tools such as Codex or Claude Code, requiring human review before agents introduce unapproved dependencies or lifecycle-script risk.
-
-To bootstrap configuration without editing files manually:
-
-```sh
-protaction init
-```
-
-To inspect package manager resolution, shims, config, and policy:
+Inspect local package manager and shim resolution:
 
 ```sh
 protaction doctor
+protaction doctor --json
 ```
 
-## Current Scope
+Install explicit shims:
 
-This repository now includes the initial Node.js and TypeScript CLI scaffold. Product behavior is being implemented milestone by milestone from the design documents.
+```sh
+protaction shim --npm
+protaction shim --pnpm
+protaction shim --yarn
+protaction shim status --all
+```
+
+Remove shims:
+
+```sh
+protaction shim remove --npm
+protaction shim remove --all
+```
+
+## Configuration Example
+
+```yaml
+schemaVersion: 1
+mode: warn
+packageManagers:
+  npm:
+    enabled: true
+    preview: auto
+  pnpm:
+    enabled: true
+    preview: auto
+  yarn:
+    enabled: true
+    preview: auto
+detect:
+  enabled: true
+  blockSeverity: high
+  include:
+    - .
+  exclude:
+    - node_modules
+    - dist
+    - build
+    - .git
+agents:
+  default:
+    enabled: true
+    mode: strict
+    requireHumanReviewForNewDependencies: true
+    requireHumanReviewForNewDirectDependencies: true
+    requireHumanReviewForLifecycleScripts: true
+    allowDependencyAdditions: policy-only
+```
+
+Supported project config files:
+
+- `protaction.config.json`
+- `protaction.config.yaml`
+- `protaction.config.yml`
+- `protaction.config.js`
+- `protaction.config.ts`
+
+JSON and YAML are data-only. JS and TS config are executable and are loaded only when explicitly allowed by the relevant command.
+
+## CI
+
+CI must be non-interactive. Use JSON output and treat non-zero exit codes as policy failures:
+
+```sh
+protaction preview --ci --json --actor codex npm install
+protaction detect --json
+protaction doctor --json
+```
+
+In CI, `warn` thresholds fail instead of prompting.
+
+## Security Boundaries
+
+Protaction guarantees these baseline boundaries:
+
+- Preview does not execute the wrapped package manager command.
+- Detect does not execute project code or import JS/TS project config.
+- Doctor reports environment state without mutating PATH, shell profiles, shims, or config.
+- Init does not install shims, mutate shell profiles, install dependencies, or execute project code.
+- Shims are explicit, reversible, and resolve the real package manager while skipping Protaction shim paths.
+- CI never prompts.
+
+## Limitations
+
+Current preview is static and offline. It uses manifest and available lockfile metadata, but it does not fetch registry metadata or fully resolve future transitive dependency graphs. pnpm and Yarn preview support currently covers install/add/update basics and reports limitations where full lockfile parsing is not yet available.
+
+Detection is deterministic and intentionally conservative. False positives are expected; findings include stable rule ids, evidence, severity, confidence, and recommendations to make review manageable.
 
 ## Development
 
@@ -52,11 +158,10 @@ pnpm test
 pnpm run build
 pnpm run lint
 pnpm run typecheck
+pnpm run pack:dry-run
 ```
 
-The repository uses `pnpm@11.1.2` on Node `>=22.13.0`. `pnpm-workspace.yaml` sets a 24-hour `minimumReleaseAge` for resolved packages, including transitive dependencies, and does not pre-approve dependency lifecycle/build scripts.
-
-Start here:
+## Documentation
 
 - [Product Brief](docs/PRODUCT.md)
 - [Architecture](docs/ARCHITECTURE.md)
@@ -67,4 +172,3 @@ Start here:
 - [Configuration](docs/CONFIGURATION.md)
 - [Policy And Risk Scoring](docs/POLICY.md)
 - [Security Model](docs/SECURITY_MODEL.md)
-- [Implementation Handoff](docs/implementation/README.md)
