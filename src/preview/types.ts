@@ -1,4 +1,5 @@
 import type { PackageManagerName } from "../config/types.js";
+import type { RequiredAction } from "../decision/types.js";
 import type { PolicyActor, PolicyEvaluation } from "../policy/types.js";
 import type { RiskScore } from "../scoring/types.js";
 
@@ -52,5 +53,6 @@ export interface PreviewPlan {
   readonly decisionRequired: readonly LifecycleScriptChange[];
   readonly risk: RiskScore;
   readonly policy: PolicyEvaluation;
+  readonly requiredAction: RequiredAction;
   readonly limitations: readonly string[];
 }

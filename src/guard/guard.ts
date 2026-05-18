@@ -4,6 +4,7 @@ import { buildNpmPreviewPlan } from "../preview/npm-preview.js";
 import { buildPnpmPreviewPlan } from "../preview/pnpm-preview.js";
 import { renderPreviewHuman } from "../preview/render.js";
 import { buildYarnPreviewPlan } from "../preview/yarn-preview.js";
+import { resolveRuntimeDecision } from "../decision/resolve.js";
 import { splitPath } from "../doctor/path.js";
 import { resolveRealPackageManagerBinary } from "../shim/resolver.js";
 import { ExitCodes } from "../shared/exit-codes.js";
@@ -41,11 +42,16 @@ export async function runGuardCommand(args: readonly string[], context: CliConte
     interactive: context.isInteractive
   });
 
-  if (preview.policy.decision !== "allow") {
+  const runtimeDecision = await resolveRuntimeDecision(preview, context, {
+    ci: context.env?.CI === "true",
+    interactive: context.isInteractive
+  });
+
+  if (runtimeDecision.action !== "policy-allow" && runtimeDecision.action !== "allow-once") {
     return {
       exitCode: ExitCodes.failure,
       stdout: renderPreviewHuman(preview),
-      stderr: `Blocked by Protaction policy before running ${packageManager}.`
+      stderr: renderGuardBlockMessage(packageManager, runtimeDecision.action)
     };
   }
 
@@ -93,4 +99,12 @@ function buildGuardPreviewPlan(packageManager: PackageManagerName, input: BuildG
   }
 
   return buildNpmPreviewPlan(input);
+}
+
+function renderGuardBlockMessage(packageManager: PackageManagerName, action: "block" | "cancel"): string {
+  if (action === "cancel") {
+    return `Cancelled by user before running ${packageManager}.`;
+  }
+
+  return `Blocked by Protaction policy before running ${packageManager}.`;
 }

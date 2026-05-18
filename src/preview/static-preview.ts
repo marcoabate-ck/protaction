@@ -6,6 +6,7 @@ import type { PackageManagerCommandClassification } from "../package-managers/co
 import { readNpmProjectSnapshot, type NpmLockPackage } from "../package-managers/npm/manifest.js";
 import { evaluatePolicy } from "../policy/evaluate.js";
 import type { PolicyActor } from "../policy/types.js";
+import { requiredActionForPolicyDecision } from "../decision/required-action.js";
 import { ScoringReasonIds, reason } from "../scoring/reasons.js";
 import { scoreRisk } from "../scoring/scoring.js";
 import type { RiskReason } from "../scoring/types.js";
@@ -87,6 +88,7 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
     decisionRequired: scriptsAdded.filter((script) => script.status === "unconfigured" || script.status === "needs review"),
     risk,
     policy,
+    requiredAction: requiredActionForPolicyDecision(policy.decision),
     limitations
   };
 }

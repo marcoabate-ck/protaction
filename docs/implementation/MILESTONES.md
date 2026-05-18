@@ -135,7 +135,7 @@ Done when:
 
 ## M10: Runtime Review Decisions
 
-Status: planned.
+Status: completed on 2026-05-18.
 
 Finding:
 
@@ -210,13 +210,13 @@ Exit code compatibility:
 
 Done when:
 
-- [ ] runtime decision types and resolver exist separately from policy evaluation
-- [ ] `preview` output clearly distinguishes policy decision from required action
-- [ ] `preview` remains non-executing and does not prompt by default
-- [ ] guard/shim allows local interactive users to approve `review` once
-- [ ] guard/shim blocks local interactive denial/cancel without executing the package manager
-- [ ] guard/shim blocks `review` in CI and non-interactive mode without prompting
-- [ ] `block` never prompts
-- [ ] JSON output remains backward compatible and adds required-action metadata
-- [ ] minimal decision audit event shape exists and is tested
-- [ ] tests cover local approval, local denial, CI review block, non-interactive review block, preview no-execute behavior, and block no-prompt behavior
+- [x] runtime decision types and resolver exist separately from policy evaluation
+- [x] `preview` output clearly distinguishes policy decision from required action
+- [x] `preview` remains non-executing and does not prompt by default
+- [x] guard/shim allows local interactive users to approve `review` once
+- [x] guard/shim blocks local interactive denial/cancel without executing the package manager
+- [x] guard/shim blocks `review` in CI and non-interactive mode without prompting
+- [x] `block` never prompts
+- [x] JSON output remains backward compatible and adds required-action metadata
+- [x] minimal decision audit event shape exists and is tested
+- [x] tests cover local approval, local denial, CI review block, non-interactive review block, preview no-execute behavior, and block no-prompt behavior

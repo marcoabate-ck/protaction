@@ -46,6 +46,7 @@ export function renderPreviewHuman(plan: PreviewPlan): string {
     "",
     "Policy decision:",
     `! ${plan.policy.decision}`,
+    `! required action: ${plan.requiredAction}`,
     "",
     "Limitations:",
     ...renderList(plan.limitations, "! "),
