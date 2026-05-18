@@ -24,6 +24,8 @@ export const ScoringReasonIds = {
   licenseMissing: "metadata.license.missing",
   homepageAndRepositoryMissing: "metadata.homepage_repository.missing",
   metadataUnavailable: "metadata.unavailable",
+  previewLockfileUnsupported: "preview.lockfile.unsupported",
+  previewDeltaUnreliable: "preview.delta.unreliable",
   lockfileRegistryDrift: "lockfile.registry_drift",
   lockfileUnexpectedSource: "lockfile.source.unexpected",
   manifestLockfileDisagree: "manifest.lockfile.disagree",

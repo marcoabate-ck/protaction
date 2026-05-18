@@ -272,7 +272,7 @@ Done when:
 
 ## M12: Package Manager Lockfile Boundaries
 
-Status: planned.
+Status: completed on 2026-05-18.
 
 Finding:
 
@@ -325,12 +325,12 @@ Policy and scoring direction:
 
 Done when:
 
-- [ ] static preview reads a package-manager-aware snapshot
-- [ ] pnpm/yarn preview never reads `package-lock.json`
-- [ ] pnpm/yarn install without explicit package specs does not mark all manifest dependencies as new
-- [ ] pnpm/yarn add marks only explicit package specs as new direct dependencies
-- [ ] pnpm/yarn preview reports unsupported lockfile reconstruction as a stable limitation
-- [ ] unsupported pnpm/yarn lockfile preview contributes explicit unreliable-preview risk reasons
-- [ ] unsupported pnpm/yarn lockfile preview fails closed in CI/guard when configured
-- [ ] npm preview continues using `package-lock.json`
-- [ ] tests cover pnpm without package-lock, pnpm with stale package-lock, yarn without package-lock, explicit add commands, CI fail-closed, guard fail-closed, and npm regression
+- [x] static preview reads a package-manager-aware snapshot
+- [x] pnpm/yarn preview never reads `package-lock.json`
+- [x] pnpm/yarn install without explicit package specs does not mark all manifest dependencies as new
+- [x] pnpm/yarn add marks only explicit package specs as new direct dependencies
+- [x] pnpm/yarn preview reports unsupported lockfile reconstruction as a stable limitation
+- [x] unsupported pnpm/yarn lockfile preview contributes explicit unreliable-preview risk reasons
+- [x] unsupported pnpm/yarn lockfile preview fails closed in CI/guard when configured
+- [x] npm preview continues using `package-lock.json`
+- [x] tests cover pnpm without package-lock, pnpm with stale package-lock, yarn without package-lock, explicit add commands, CI fail-closed, guard fail-closed, and npm regression

@@ -34,9 +34,14 @@ export function readNpmProjectSnapshot(cwd: string): NpmProjectSnapshot {
   const lockfilePath = join(cwd, "package-lock.json");
 
   return {
-    manifest: existsSync(manifestPath) ? readJsonFile<PackageJsonManifest>(manifestPath) : {},
+    manifest: readPackageJsonManifest(cwd),
     lockfile: existsSync(lockfilePath) ? readJsonFile<NpmPackageLock>(lockfilePath) : null
   };
+}
+
+export function readPackageJsonManifest(cwd: string): PackageJsonManifest {
+  const manifestPath = join(cwd, "package.json");
+  return existsSync(manifestPath) ? readJsonFile<PackageJsonManifest>(manifestPath) : {};
 }
 
 function readJsonFile<T>(filePath: string): T {

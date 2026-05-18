@@ -28,6 +28,7 @@ describe("npm preview", () => {
 
     expect(plan.command).toEqual(["npm", "install", "left-pad@1.3.0"]);
     expect(plan.newDirectDependencies.map((dependency) => dependency.name)).toContain("left-pad");
+    expect(plan.newDirectDependencies.map((dependency) => dependency.name)).toContain("manifest-only");
     expect(plan.registryChanges).toEqual([]);
     expect(plan.scriptsAdded).toEqual([]);
     expect(plan.decisionRequired).toEqual([]);

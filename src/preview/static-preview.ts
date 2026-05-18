@@ -3,7 +3,12 @@ import { join } from "node:path";
 import { loadConfig } from "../config/loader.js";
 import type { PackageManagerName } from "../config/types.js";
 import type { PackageManagerCommandClassification } from "../package-managers/common/classify.js";
-import { readNpmProjectSnapshot, type NpmLockPackage } from "../package-managers/npm/manifest.js";
+import {
+  readNpmProjectSnapshot,
+  readPackageJsonManifest,
+  type NpmLockPackage,
+  type PackageJsonManifest
+} from "../package-managers/npm/manifest.js";
 import { evaluatePolicy } from "../policy/evaluate.js";
 import type { PolicyActor } from "../policy/types.js";
 import { requiredActionForPolicyDecision } from "../decision/required-action.js";
@@ -34,25 +39,48 @@ export interface BuildStaticPreviewOptions {
 
 export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticPreviewOptions): Promise<PreviewPlan> {
   const loadedConfig = await loadConfig({ cwd: options.cwd, homeDir: options.homeDir });
-  const snapshot = readNpmProjectSnapshot(options.cwd);
+  const snapshot = readProjectSnapshot(options.cwd, options.packageManager);
   const currentDirectDependencyNames = new Set(Object.keys(collectDirectDependencies(snapshot.manifest)));
   const requestedDependencies = options.classification.packageSpecs.map(parsePackageSpec);
-  const manifestMissingFromLock = dependenciesMissingFromLock(snapshot.lockfile?.packages, currentDirectDependencyNames);
+  const manifestMissingFromLock = snapshot.lockfileReliability === "authoritative"
+    ? dependenciesMissingFromLock(snapshot.lockfilePackages, currentDirectDependencyNames)
+    : [];
   const newDirectDependencies = uniqueDependencies([...requestedDependencies, ...manifestMissingFromLock]);
-  const currentPackageCount = countLockPackages(snapshot.lockfile?.packages);
-  const plannedPackageCount = currentPackageCount + newDirectDependencies.length;
-  const baselineObservations = detectBaselineObservations(snapshot.lockfile?.packages);
+  const currentPackageCount = snapshot.lockfileReliability === "authoritative"
+    ? countLockPackages(snapshot.lockfilePackages)
+    : 0;
+  const plannedPackageCount = snapshot.lockfileReliability === "authoritative"
+    ? currentPackageCount + newDirectDependencies.length
+    : currentPackageCount;
+  const baselineObservations = snapshot.lockfileReliability === "authoritative"
+    ? detectBaselineObservations(snapshot.lockfilePackages)
+    : [];
   const registryChanges: readonly RegistryChange[] = [];
   const scriptsAdded: readonly LifecycleScriptChange[] = [];
   const limitations = buildLimitations(
     options.packageManager,
     options.classification.packageSpecs.length,
-    hasPrimaryLockfile(options.cwd, options.packageManager)
+    hasPrimaryLockfile(options.cwd, options.packageManager),
+    snapshot.lockfileReliability
   );
-  const scoringReasons = buildScoringReasons(newDirectDependencies, registryChanges, scriptsAdded, limitations);
+  const scoringReasons = buildScoringReasons(
+    newDirectDependencies,
+    registryChanges,
+    scriptsAdded,
+    limitations,
+    snapshot.lockfileReliability
+  );
   const risk = scoreRisk({
     thresholds: loadedConfig.config.risk.thresholds,
     reasons: scoringReasons
+  });
+  const hardBlocks = buildHardBlocks({
+    packageManager: options.packageManager,
+    classification: options.classification,
+    lockfileReliability: snapshot.lockfileReliability,
+    failClosed: loadedConfig.config.preview.failClosed,
+    ci: options.ci,
+    interactive: options.interactive
   });
   const policy = evaluatePolicy({
     config: loadedConfig.config,
@@ -64,9 +92,7 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
       newDependencies: newDirectDependencies.map((dependency) => dependency.name),
       newDirectDependencies: newDirectDependencies.map((dependency) => dependency.name),
       lifecycleScriptsNeedingReview: scriptsAdded.map((script) => `${script.packageName} ${script.script}`),
-      hardBlocks: options.classification.kind === "unsupported"
-        ? [`${options.packageManager} ${options.classification.command} cannot be safely previewed yet.`]
-        : []
+      hardBlocks
     }
   });
 
@@ -99,6 +125,57 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
     baselineObservations,
     limitations
   };
+}
+
+type LockfileReliability = "authoritative" | "unsupported";
+
+interface ProjectPreviewSnapshot {
+  readonly manifest: PackageJsonManifest;
+  readonly lockfilePackages?: Readonly<Record<string, NpmLockPackage>>;
+  readonly lockfileReliability: LockfileReliability;
+}
+
+interface BuildHardBlocksOptions {
+  readonly packageManager: PackageManagerName;
+  readonly classification: PackageManagerCommandClassification;
+  readonly lockfileReliability: LockfileReliability;
+  readonly failClosed: boolean;
+  readonly ci?: boolean;
+  readonly interactive?: boolean;
+}
+
+function readProjectSnapshot(cwd: string, packageManager: PackageManagerName): ProjectPreviewSnapshot {
+  if (packageManager === "npm") {
+    const snapshot = readNpmProjectSnapshot(cwd);
+    return {
+      manifest: snapshot.manifest,
+      lockfilePackages: snapshot.lockfile?.packages,
+      lockfileReliability: "authoritative"
+    };
+  }
+
+  return {
+    manifest: readPackageJsonManifest(cwd),
+    lockfileReliability: "unsupported"
+  };
+}
+
+function buildHardBlocks(options: BuildHardBlocksOptions): readonly string[] {
+  const hardBlocks: string[] = [];
+
+  if (options.classification.kind === "unsupported") {
+    hardBlocks.push(`${options.packageManager} ${options.classification.command} cannot be safely previewed yet.`);
+  }
+
+  if (
+    options.lockfileReliability === "unsupported" &&
+    options.failClosed &&
+    (options.ci === true || options.interactive !== true)
+  ) {
+    hardBlocks.push(`${options.packageManager} lockfile preview is unsupported, so fail-closed preview policy blocks this non-interactive run.`);
+  }
+
+  return hardBlocks;
 }
 
 function collectDirectDependencies(manifest: {
@@ -251,14 +328,20 @@ function detectCurrentLifecycleScripts(
   return observations.sort((left, right) => `${left.packageName}:${left.evidence}`.localeCompare(`${right.packageName}:${right.evidence}`));
 }
 
-function buildLimitations(packageManager: PackageManagerName, requestedDependencyCount: number, hasLockfile: boolean): readonly string[] {
+function buildLimitations(
+  packageManager: PackageManagerName,
+  requestedDependencyCount: number,
+  hasLockfile: boolean,
+  lockfileReliability: LockfileReliability
+): readonly string[] {
   const limitations = [
     `Preview is offline and does not execute ${packageManager}.`,
     "Registry metadata and future transitive dependency resolution are not fetched."
   ];
 
-  if (packageManager === "pnpm" || packageManager === "yarn") {
-    limitations.push(`${packageManager} preview uses manifest and npm-compatible lock metadata when available; full ${packageManager} lockfile parsing is planned for hardening.`);
+  if (lockfileReliability === "unsupported") {
+    limitations.push(`${packageManager} lockfile reconstruction is unsupported; preview uses only manifest data and explicit package specs.`);
+    limitations.push(`${packageManager} dependency delta is unreliable until native ${lockfileName(packageManager)} parsing is implemented.`);
   }
 
   if (requestedDependencyCount > 0) {
@@ -276,12 +359,19 @@ function buildScoringReasons(
   newDirectDependencies: readonly DependencyAddition[],
   registryChanges: readonly RegistryChange[],
   scriptsAdded: readonly LifecycleScriptChange[],
-  limitations: readonly string[]
+  limitations: readonly string[],
+  lockfileReliability: LockfileReliability
 ): readonly RiskReason[] {
   return [
     ...newDirectDependencies.map((dependency) =>
       reason(ScoringReasonIds.firstTimePackageSeen, 10, `${dependency.name}@${dependency.version}`)
     ),
+    ...(lockfileReliability === "unsupported"
+      ? [
+          reason(ScoringReasonIds.previewLockfileUnsupported, 30, "Native lockfile parsing is unavailable for this package manager."),
+          reason(ScoringReasonIds.previewDeltaUnreliable, 20, "Dependency deltas are limited to explicit package specs.")
+        ]
+      : []),
     ...registryChanges.map((change) =>
       reason(ScoringReasonIds.registryChanged, 30, `${change.packageName} ${change.from} -> ${change.to}`)
     ),
