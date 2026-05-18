@@ -220,3 +220,52 @@ Done when:
 - [x] JSON output remains backward compatible and adds required-action metadata
 - [x] minimal decision audit event shape exists and is tested
 - [x] tests cover local approval, local denial, CI review block, non-interactive review block, preview no-execute behavior, and block no-prompt behavior
+
+## M11: Preview Baseline Observations
+
+Status: completed on 2026-05-18.
+
+Finding:
+
+- Static preview currently scans the current lockfile and treats already-present registry origins and lifecycle scripts as if the current package manager command introduced them.
+- This can make `registryChanges`, `scriptsAdded`, `decisionRequired`, scoring, and policy reflect baseline project state instead of operation delta.
+- Guard/shim can then block unrelated installs because of lifecycle scripts or non-default registries already present before the command.
+
+Affected areas:
+
+- `src/preview/types.ts`
+- `src/preview/static-preview.ts`
+- `src/preview/render.ts`
+- `tests/npm-preview.spec.ts`
+- guard tests that rely on preview policy behavior
+
+Implementation direction:
+
+- Keep existing delta fields for compatibility:
+  - `registryChanges`
+  - `scriptsAdded`
+  - `scriptsRemoved`
+  - `scriptsUpdated`
+- Correct their semantics so they contain only changes attributable to the current operation.
+- Add baseline observations for risks already present in the current project state.
+- Do not feed baseline observations into operation risk scoring, `decisionRequired`, or policy by default.
+- Keep offline preview conservative: when future lifecycle scripts or registry origins cannot be proven, report the limitation instead of inventing deltas.
+
+Expected CLI behavior:
+
+- Existing lifecycle scripts in the current lockfile are shown as baseline observations, not `Scripts added`.
+- Existing non-default registry origins in the current lockfile are shown as baseline observations, not `Registry changes`.
+- `Risk reasons` and policy decisions are based on the operation preview, not historical baseline state.
+- JSON output keeps existing fields and adds stable baseline observation metadata.
+
+Done when:
+
+- [x] preview plan includes baseline observations
+- [x] current lockfile lifecycle scripts are not emitted as `scriptsAdded`
+- [x] current lockfile non-default registry origins are not emitted as `registryChanges`
+- [x] baseline observations render in human output
+- [x] baseline observations appear in JSON output
+- [x] baseline observations do not contribute to operation risk score by default
+- [x] baseline observations do not populate `decisionRequired`
+- [x] guard/shim is not blocked only because of baseline lifecycle scripts
+- [x] tests cover baseline lifecycle scripts, baseline non-default registries, risk scoring, policy, JSON output, and guard behavior

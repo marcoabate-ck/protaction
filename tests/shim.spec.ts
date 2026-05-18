@@ -146,6 +146,44 @@ describe("shim", () => {
     expect(existsSync(marker)).toBe(false);
     expect(result.stderr).toContain("Blocked by Protaction policy");
   });
+
+  it("guard does not block monitor mode only because of baseline lockfile scripts", async () => {
+    const fixture = createShimFixture();
+    const marker = join(fixture.cwd, "ran");
+    writeFileSync(join(fixture.cwd, "package.json"), JSON.stringify({ dependencies: { scripted: "^2.0.0" } }));
+    writeFileSync(
+      join(fixture.cwd, "package-lock.json"),
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          "": {
+            dependencies: {
+              scripted: "^2.0.0"
+            }
+          },
+          "node_modules/scripted": {
+            version: "2.0.0",
+            resolved: "https://registry.npmjs.org/scripted/-/scripted-2.0.0.tgz",
+            scripts: {
+              postinstall: "node install.js"
+            }
+          }
+        }
+      })
+    );
+    writeFileSync(join(fixture.cwd, "protaction.config.json"), JSON.stringify({ mode: "monitor" }));
+    writeFileSync(join(fixture.bin, "npm"), `#!/bin/sh\necho ran > "${marker}"\nexit 0\n`, { mode: 0o755 });
+
+    const result = await runCli(["guard", "npm", "install"], {
+      cwd: fixture.cwd,
+      homeDir: fixture.home,
+      env: { PATH: fixture.path },
+      isInteractive: false
+    });
+
+    expect(result.exitCode).toBe(ExitCodes.success);
+    expect(existsSync(marker)).toBe(true);
+  });
 });
 
 interface ShimFixture {

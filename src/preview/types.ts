@@ -36,6 +36,18 @@ export interface LifecycleScriptChange {
   readonly status: "allowed by policy" | "blocked by policy" | "unconfigured" | "needs review" | "removed";
 }
 
+export type PreviewObservationKind = "current-lifecycle-script" | "current-non-default-registry";
+export type PreviewObservationSeverity = "info" | "warning";
+
+export interface PreviewObservation {
+  readonly kind: PreviewObservationKind;
+  readonly packageName: string;
+  readonly version?: string;
+  readonly evidence: string;
+  readonly severity: PreviewObservationSeverity;
+  readonly attributableToCurrentOperation: false;
+}
+
 export interface PreviewPlan {
   readonly command: readonly string[];
   readonly actor: PolicyActor;
@@ -54,5 +66,6 @@ export interface PreviewPlan {
   readonly risk: RiskScore;
   readonly policy: PolicyEvaluation;
   readonly requiredAction: RequiredAction;
+  readonly baselineObservations: readonly PreviewObservation[];
   readonly limitations: readonly string[];
 }
