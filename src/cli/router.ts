@@ -1,4 +1,5 @@
 import { ExitCodes, type ExitCode } from "../shared/exit-codes.js";
+import { runDoctorCommand } from "../commands/doctor/doctor.js";
 import { runInitCommand } from "../commands/init/init.js";
 import { createProcessCliContext, type CliContext } from "./context.js";
 import { findCommandHelp, renderCommandHelp, renderRootHelp } from "./help.js";
@@ -34,6 +35,10 @@ export async function runCli(
 
   if (commandName === "init") {
     return runInitCommand(commandArgs, context);
+  }
+
+  if (commandName === "doctor") {
+    return runDoctorCommand(commandArgs, context);
   }
 
   return ok(renderMilestonePlaceholder(commandHelp.name));

@@ -27,16 +27,16 @@ Done when:
 
 ## M2: Doctor
 
-Status: not started.
+Status: completed on 2026-05-18.
 
 Done when:
 
-- [ ] package managers are detected
-- [ ] real binary paths are resolved
-- [ ] shim status is reported
-- [ ] config and policy are summarized
-- [ ] Corepack, nvm, mise, asdf, Volta are detected when present
-- [ ] JSON output is available
+- [x] package managers are detected
+- [x] real binary paths are resolved
+- [x] shim status is reported
+- [x] config and policy are summarized
+- [x] Corepack, nvm, mise, asdf, Volta are detected when present
+- [x] JSON output is available
 
 ## M3: Policy And Scoring
 

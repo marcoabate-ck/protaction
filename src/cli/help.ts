@@ -22,7 +22,8 @@ export const commandHelps: readonly CommandHelp[] = [
     usage: "protaction doctor [--json] [--verbose]",
     options: [
       "--json                 Emit a stable JSON diagnostic report.",
-      "--verbose              Include additional environment details."
+      "--verbose              Include additional environment details.",
+      "--allow-executable-config  Opt in to loading TS/JS Protaction config."
     ]
   },
   {
