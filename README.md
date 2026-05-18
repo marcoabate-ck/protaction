@@ -42,7 +42,19 @@ protaction doctor
 
 ## Current Scope
 
-This repository currently contains the project operating instructions and architecture design documents. The implementation target is a Node.js and TypeScript CLI.
+This repository now includes the initial Node.js and TypeScript CLI scaffold. Product behavior is being implemented milestone by milestone from the design documents.
+
+## Development
+
+```sh
+pnpm install
+pnpm test
+pnpm run build
+pnpm run lint
+pnpm run typecheck
+```
+
+The repository uses `pnpm@11.1.2` on Node `>=22.13.0`. `pnpm-workspace.yaml` sets a 24-hour `minimumReleaseAge` for resolved packages, including transitive dependencies, and does not pre-approve dependency lifecycle/build scripts.
 
 Start here:
 

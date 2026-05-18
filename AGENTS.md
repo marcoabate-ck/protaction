@@ -46,14 +46,14 @@ Do not introduce a frontend framework, dashboard, or visual application layer un
 
 ## Build And Dev Commands
 
-This repository is currently in the design/configuration phase. Once implementation begins, define the canonical commands here before relying on them in agents or documentation:
+Canonical commands:
 
-- install dependencies
-- run tests
-- run focused tests
-- run lint
-- run typecheck
-- build the CLI
+- install dependencies: `pnpm install`
+- run tests: `pnpm test`
+- run focused tests: `pnpm test -- <pattern>`
+- run lint: `pnpm run lint`
+- run typecheck: `pnpm run typecheck`
+- build the CLI: `pnpm run build`
 
 ## Project Shape
 

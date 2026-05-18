@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+import { runCli } from "./router.js";
+
+const result = runCli(process.argv.slice(2));
+
+if (result.stdout.length > 0) {
+  process.stdout.write(`${result.stdout}\n`);
+}
+
+if (result.stderr.length > 0) {
+  process.stderr.write(`${result.stderr}\n`);
+}
+
+process.exitCode = result.exitCode;

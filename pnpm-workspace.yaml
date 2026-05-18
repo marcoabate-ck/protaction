@@ -1,0 +1,10 @@
+packages:
+  - .
+
+# Delay all resolved packages, including transitive dependencies, so newly
+# published compromised versions have time to be detected by the ecosystem.
+minimumReleaseAge: 1440
+
+# Do not pre-approve dependency lifecycle/build scripts. Packages that need
+# install-time scripts must be reviewed and approved explicitly with pnpm.
+onlyBuiltDependencies: []

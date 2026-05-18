@@ -1,0 +1,51 @@
+import { ExitCodes, type ExitCode } from "../shared/exit-codes.js";
+import { findCommandHelp, renderCommandHelp, renderRootHelp } from "./help.js";
+
+export interface CliResult {
+  readonly exitCode: ExitCode;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+export function runCli(argv: readonly string[]): CliResult {
+  const [commandName, ...commandArgs] = argv;
+
+  if (commandName === undefined || isHelpFlag(commandName)) {
+    return ok(renderRootHelp());
+  }
+
+  const commandHelp = findCommandHelp(commandName);
+  if (commandHelp === undefined) {
+    return {
+      exitCode: ExitCodes.usage,
+      stdout: "",
+      stderr: `Unknown command: ${commandName}\n\n${renderRootHelp()}`
+    };
+  }
+
+  if (commandArgs.some(isHelpFlag)) {
+    return ok(renderCommandHelp(commandHelp));
+  }
+
+  return ok(renderMilestonePlaceholder(commandHelp.name));
+}
+
+function ok(stdout: string): CliResult {
+  return {
+    exitCode: ExitCodes.success,
+    stdout,
+    stderr: ""
+  };
+}
+
+function isHelpFlag(value: string): boolean {
+  return value === "--help" || value === "-h";
+}
+
+function renderMilestonePlaceholder(commandName: string): string {
+  return [
+    `Protaction ${commandName}`,
+    "",
+    "This command surface is scaffolded. Behavior will be implemented in the next milestones."
+  ].join("\n");
+}
