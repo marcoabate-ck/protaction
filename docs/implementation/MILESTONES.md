@@ -86,14 +86,14 @@ Done when:
 
 ## M7: pnpm And Yarn
 
-Status: not started.
+Status: completed on 2026-05-18.
 
 Done when:
 
-- [ ] pnpm and yarn adapters classify commands
-- [ ] preview supports install/add/update basics
-- [ ] shims can be installed/removed/diagnosed
-- [ ] Corepack interactions are documented and tested where feasible
+- [x] pnpm and yarn adapters classify commands
+- [x] preview supports install/add/update basics
+- [x] shims can be installed/removed/diagnosed
+- [x] Corepack interactions are documented and tested where feasible
 
 ## M8: Production Candidate
 

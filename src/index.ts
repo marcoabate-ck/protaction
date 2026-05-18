@@ -11,7 +11,9 @@ export type { DetectionFinding, DetectionScanResult } from "./detection/types.js
 export { evaluatePolicy } from "./policy/evaluate.js";
 export type { PolicyActor, PolicyEvaluation, PolicySubject } from "./policy/types.js";
 export { buildNpmPreviewPlan } from "./preview/npm-preview.js";
+export { buildPnpmPreviewPlan } from "./preview/pnpm-preview.js";
 export { renderPreviewHuman, renderPreviewJson } from "./preview/render.js";
+export { buildYarnPreviewPlan } from "./preview/yarn-preview.js";
 export type { PreviewPlan } from "./preview/types.js";
 export { getShimStatus, installShim, removeShim } from "./shim/manager.js";
 export { resolveRealPackageManagerBinary } from "./shim/resolver.js";

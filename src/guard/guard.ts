@@ -1,7 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { buildNpmPreviewPlan } from "../preview/npm-preview.js";
+import { buildPnpmPreviewPlan } from "../preview/pnpm-preview.js";
 import { renderPreviewHuman } from "../preview/render.js";
+import { buildYarnPreviewPlan } from "../preview/yarn-preview.js";
 import { splitPath } from "../doctor/path.js";
 import { resolveRealPackageManagerBinary } from "../shim/resolver.js";
 import { ExitCodes } from "../shared/exit-codes.js";
@@ -11,11 +13,11 @@ import type { PackageManagerName } from "../config/types.js";
 
 export async function runGuardCommand(args: readonly string[], context: CliContext): Promise<CliResult> {
   const [packageManager, ...packageManagerArgs] = args;
-  if (packageManager !== "npm") {
+  if (!isSupportedGuardPackageManager(packageManager)) {
     return {
       exitCode: ExitCodes.usage,
       stdout: "",
-      stderr: "Guard runtime currently supports npm only."
+      stderr: "Guard runtime supports npm, pnpm, and yarn."
     };
   }
 
@@ -30,7 +32,7 @@ export async function runGuardCommand(args: readonly string[], context: CliConte
     };
   }
 
-  const preview = await buildNpmPreviewPlan({
+  const preview = await buildGuardPreviewPlan(packageManager, {
     cwd: context.cwd,
     homeDir,
     commandArgs: packageManagerArgs.length === 0 ? ["install"] : packageManagerArgs,
@@ -69,5 +71,26 @@ export async function runGuardCommand(args: readonly string[], context: CliConte
 }
 
 export function isSupportedGuardPackageManager(value: string): value is PackageManagerName {
-  return value === "npm";
+  return value === "npm" || value === "pnpm" || value === "yarn";
+}
+
+interface BuildGuardPreviewInput {
+  readonly cwd: string;
+  readonly homeDir: string;
+  readonly commandArgs: readonly string[];
+  readonly actor: { readonly kind: "ci" } | { readonly kind: "human" };
+  readonly ci: boolean;
+  readonly interactive: boolean;
+}
+
+function buildGuardPreviewPlan(packageManager: PackageManagerName, input: BuildGuardPreviewInput) {
+  if (packageManager === "pnpm") {
+    return buildPnpmPreviewPlan(input);
+  }
+
+  if (packageManager === "yarn") {
+    return buildYarnPreviewPlan(input);
+  }
+
+  return buildNpmPreviewPlan(input);
 }

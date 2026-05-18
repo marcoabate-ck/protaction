@@ -59,6 +59,8 @@ describe("shim", () => {
     expect(result.exitCode).toBe(ExitCodes.success);
     expect(result.stdout).toContain("Protaction shim status");
     expect(result.stdout).toContain("npm");
+    expect(result.stdout).toContain("pnpm");
+    expect(result.stdout).toContain("yarn");
   });
 
   it("installs and removes npm shim through the CLI", async () => {

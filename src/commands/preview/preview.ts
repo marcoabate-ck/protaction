@@ -1,8 +1,11 @@
 import { buildNpmPreviewPlan } from "../../preview/npm-preview.js";
+import { buildPnpmPreviewPlan } from "../../preview/pnpm-preview.js";
 import { renderPreviewHuman, renderPreviewJson } from "../../preview/render.js";
+import { buildYarnPreviewPlan } from "../../preview/yarn-preview.js";
 import { ExitCodes } from "../../shared/exit-codes.js";
 import type { CliContext } from "../../cli/context.js";
 import type { CliResult } from "../../cli/router.js";
+import type { PackageManagerName } from "../../config/types.js";
 import type { PolicyActor } from "../../policy/types.js";
 
 interface PreviewCliOptions {
@@ -23,15 +26,15 @@ export async function runPreviewCommand(args: readonly string[], context: CliCon
   }
 
   const [packageManager, ...commandArgs] = parsed.options.wrappedCommand;
-  if (packageManager !== "npm") {
+  if (!isSupportedPreviewPackageManager(packageManager)) {
     return {
       exitCode: ExitCodes.usage,
       stdout: "",
-      stderr: "M4 preview supports npm only."
+      stderr: "Preview supports npm, pnpm, and yarn."
     };
   }
 
-  const plan = await buildNpmPreviewPlan({
+  const plan = await buildPreviewPlan(packageManager, {
     cwd: context.cwd,
     homeDir: context.homeDir,
     commandArgs: commandArgs.length === 0 ? ["install"] : commandArgs,
@@ -45,6 +48,31 @@ export async function runPreviewCommand(args: readonly string[], context: CliCon
     stdout: parsed.options.json ? renderPreviewJson(plan).trimEnd() : renderPreviewHuman(plan),
     stderr: ""
   };
+}
+
+interface BuildPreviewInput {
+  readonly cwd: string;
+  readonly homeDir?: string;
+  readonly commandArgs: readonly string[];
+  readonly actor: PolicyActor;
+  readonly ci: boolean;
+  readonly interactive: boolean;
+}
+
+function buildPreviewPlan(packageManager: PackageManagerName, input: BuildPreviewInput) {
+  if (packageManager === "pnpm") {
+    return buildPnpmPreviewPlan(input);
+  }
+
+  if (packageManager === "yarn") {
+    return buildYarnPreviewPlan(input);
+  }
+
+  return buildNpmPreviewPlan(input);
+}
+
+function isSupportedPreviewPackageManager(value: string | undefined): value is PackageManagerName {
+  return value === "npm" || value === "pnpm" || value === "yarn";
 }
 
 function parsePreviewOptions(args: readonly string[]): { readonly options: PreviewCliOptions } | { readonly error: string } {

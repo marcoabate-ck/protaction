@@ -1,16 +1,10 @@
-export type NpmCommandKind = "install" | "update" | "remove" | "script" | "passthrough" | "unsupported";
-
-export interface NpmCommandClassification {
-  readonly kind: NpmCommandKind;
-  readonly command: string;
-  readonly packageSpecs: readonly string[];
-}
+import { collectPackageSpecs, type PackageManagerCommandClassification } from "../common/classify.js";
 
 const installCommands = new Set(["install", "i", "add"]);
 const updateCommands = new Set(["update", "up", "upgrade"]);
 const removeCommands = new Set(["uninstall", "remove", "rm", "r"]);
 
-export function classifyNpmCommand(args: readonly string[]): NpmCommandClassification {
+export function classifyNpmCommand(args: readonly string[]): PackageManagerCommandClassification {
   const command = args[0] ?? "install";
   const rest = args.slice(1);
 
@@ -51,33 +45,4 @@ export function classifyNpmCommand(args: readonly string[]): NpmCommandClassific
     command,
     packageSpecs: []
   };
-}
-
-function collectPackageSpecs(args: readonly string[]): readonly string[] {
-  const specs: string[] = [];
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index];
-    if (arg === undefined) {
-      continue;
-    }
-
-    if (arg === "--") {
-      break;
-    }
-
-    if (arg.startsWith("-")) {
-      if (flagConsumesValue(arg)) {
-        index += 1;
-      }
-      continue;
-    }
-
-    specs.push(arg);
-  }
-
-  return specs;
-}
-
-function flagConsumesValue(flag: string): boolean {
-  return ["--save-prefix", "--tag", "--omit", "--include", "--workspace", "-w"].includes(flag);
 }

@@ -1,3 +1,4 @@
+import type { PackageManagerName } from "../config/types.js";
 import type { PolicyActor, PolicyEvaluation } from "../policy/types.js";
 import type { RiskScore } from "../scoring/types.js";
 
@@ -38,7 +39,7 @@ export interface PreviewPlan {
   readonly command: readonly string[];
   readonly actor: PolicyActor;
   readonly mode: string;
-  readonly packageManager: "npm";
+  readonly packageManager: PackageManagerName;
   readonly newDirectDependencies: readonly DependencyAddition[];
   readonly newTransitiveDependencies: readonly DependencyAddition[];
   readonly updatedPackages: readonly DependencyUpdate[];

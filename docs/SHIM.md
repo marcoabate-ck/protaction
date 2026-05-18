@@ -112,3 +112,7 @@ Shim removal must be reversible and explicit. Removing a shim should delete only
 - detected recursion or configuration problems
 
 For deeper diagnostics, `protaction doctor` should report package manager resolution, active shims, PATH ordering, Corepack routing, and version manager interactions.
+
+## Corepack Notes
+
+pnpm and Yarn may be routed through Corepack before the final package manager binary is selected. Protaction shims must still be placed before Corepack-managed binaries in `PATH`, and `protaction doctor` should be used after enabling pnpm or Yarn shims to confirm the active path order.

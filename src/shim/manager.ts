@@ -8,7 +8,7 @@ import { resolveRealPackageManagerBinary } from "./resolver.js";
 import type { ShimOperationResult, ShimStatus } from "./types.js";
 
 export const managedShimMarker = "PROTACTION_MANAGED_SHIM";
-const supportedShimManagers: readonly PackageManagerName[] = ["npm"];
+const supportedShimManagers: readonly PackageManagerName[] = ["npm", "pnpm", "yarn"];
 
 export function supportedShimPackageManagers(): readonly PackageManagerName[] {
   return supportedShimManagers;
@@ -109,7 +109,7 @@ export function isManagedShim(filePath: string): boolean {
 
 function ensureSupported(packageManager: PackageManagerName): void {
   if (!supportedShimManagers.includes(packageManager)) {
-    throw new Error(`M6 shim supports npm only; ${packageManager} is planned for M7.`);
+    throw new Error(`Unsupported package manager shim: ${packageManager}`);
   }
 }
 

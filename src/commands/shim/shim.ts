@@ -80,9 +80,9 @@ function parseShimOptions(args: readonly string[]): { readonly options: ShimCliO
     } else if (arg === "--npm") {
       selected.add("npm");
     } else if (arg === "--pnpm") {
-      return { error: "M6 supports npm shims only; pnpm is planned for M7." };
+      selected.add("pnpm");
     } else if (arg === "--yarn") {
-      return { error: "M6 supports npm shims only; yarn is planned for M7." };
+      selected.add("yarn");
     } else if (arg === "--all") {
       for (const packageManager of supportedShimPackageManagers()) {
         selected.add(packageManager);
