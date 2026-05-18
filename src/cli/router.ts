@@ -1,4 +1,5 @@
 import { ExitCodes, type ExitCode } from "../shared/exit-codes.js";
+import { runDetectCommand } from "../commands/detect/detect.js";
 import { runDoctorCommand } from "../commands/doctor/doctor.js";
 import { runInitCommand } from "../commands/init/init.js";
 import { runPreviewCommand } from "../commands/preview/preview.js";
@@ -44,6 +45,10 @@ export async function runCli(
 
   if (commandName === "preview") {
     return runPreviewCommand(commandArgs, context);
+  }
+
+  if (commandName === "detect") {
+    return runDetectCommand(commandArgs, context);
   }
 
   return ok(renderMilestonePlaceholder(commandHelp.name));

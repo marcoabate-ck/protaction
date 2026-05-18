@@ -6,6 +6,8 @@ export { serializeConfig } from "./config/serialize.js";
 export type { ConfigFormat, ProtactionConfig } from "./config/types.js";
 export { createDoctorReport } from "./doctor/doctor.js";
 export type { DoctorReport } from "./doctor/types.js";
+export { scanProject } from "./detection/scanner.js";
+export type { DetectionFinding, DetectionScanResult } from "./detection/types.js";
 export { evaluatePolicy } from "./policy/evaluate.js";
 export type { PolicyActor, PolicyEvaluation, PolicySubject } from "./policy/types.js";
 export { buildNpmPreviewPlan } from "./preview/npm-preview.js";

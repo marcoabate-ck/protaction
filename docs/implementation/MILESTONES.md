@@ -64,14 +64,14 @@ Done when:
 
 ## M5: Detect
 
-Status: not started.
+Status: completed on 2026-05-18.
 
 Done when:
 
-- [ ] `protaction detect` scans without executing code
-- [ ] initial deterministic rules emit normalized findings
-- [ ] output supports human and JSON modes
-- [ ] scanner includes/excludes are honored
+- [x] `protaction detect` scans without executing code
+- [x] initial deterministic rules emit normalized findings
+- [x] output supports human and JSON modes
+- [x] scanner includes/excludes are honored
 
 ## M6: Shim
 
