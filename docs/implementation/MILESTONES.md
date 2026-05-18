@@ -107,3 +107,28 @@ Done when:
 - [x] README describes install and usage
 - [x] package metadata is publish-ready
 - [x] production checklist is complete
+
+## M9: Release And Distribution
+
+Status: planned.
+
+Decisions:
+
+- GitHub repository: `marcoabate-ck/protaction`
+- npm package name: `protaction`
+- Homebrew distribution should live in the `protaction` repository unless implementation reveals a technical need for a separate `homebrew-protaction` tap.
+- A bundling dev dependency is acceptable so the shell installer can work without relying on npm at install time.
+- The package may become scoped in the future if Callstack internalizes ownership, but the current release target remains unscoped.
+
+Done when:
+
+- [ ] GitHub Actions CI tests, builds, lints, and typechecks pull requests and pushes
+- [ ] Release workflow publishes tagged releases only
+- [ ] npm registry publishing uses trusted publishing/OIDC with provenance
+- [ ] Release workflow builds a self-contained CLI bundle artifact
+- [ ] GitHub Release uploads bundle, npm tarball, install script, and SHA-256 checksums
+- [ ] Homebrew formula installs Protaction from a release artifact and verifies checksum
+- [ ] `install.sh` installs from GitHub Releases, verifies checksum, does not silently mutate shell profiles, and supports uninstall guidance
+- [ ] README documents npm, Homebrew, and curl installer paths
+- [ ] Release workflow is protected by an approval environment
+- [ ] Package dry-run and release smoke tests pass in CI

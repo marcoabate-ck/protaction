@@ -4,6 +4,8 @@ Protaction is a terminal-first Node.js/TypeScript CLI for safer package manager 
 
 It is designed for local developers, CI, platform teams, and AI coding agents that need deterministic guardrails around dependency changes and lifecycle scripts.
 
+Repository: [marcoabate-ck/protaction](https://github.com/marcoabate-ck/protaction)
+
 ## Requirements
 
 - Node.js `>=22.13.0`

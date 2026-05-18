@@ -4,6 +4,14 @@
   "description": "A terminal-first supply chain guard for package manager workflows.",
   "type": "module",
   "packageManager": "pnpm@11.1.2",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marcoabate-ck/protaction.git"
+  },
+  "homepage": "https://github.com/marcoabate-ck/protaction#readme",
+  "bugs": {
+    "url": "https://github.com/marcoabate-ck/protaction/issues"
+  },
   "bin": {
     "protaction": "./dist/cli/index.js"
   },
@@ -26,6 +34,10 @@
     "security"
   ],
   "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "engines": {
     "node": ">=22.13.0",
     "pnpm": "11.1.2"
