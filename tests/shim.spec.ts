@@ -103,6 +103,49 @@ describe("shim", () => {
     expect(result.stdout).toContain("Protaction preview");
     expect(result.stderr).toContain("Blocked by Protaction policy");
   });
+
+  it("guard lets an interactive human approve review once before execution", async () => {
+    const fixture = createShimFixture();
+    const marker = join(fixture.cwd, "ran");
+    writeFileSync(
+      join(fixture.cwd, "package.json"),
+      JSON.stringify({ dependencies: { leftpad: "^1.0.0" } })
+    );
+    writeFileSync(join(fixture.bin, "npm"), `#!/bin/sh\necho ran > "${marker}"\nexit 0\n`, { mode: 0o755 });
+
+    const result = await runCli(["guard", "npm", "install"], {
+      cwd: fixture.cwd,
+      homeDir: fixture.home,
+      env: { PATH: fixture.path },
+      isInteractive: true,
+      prompt: async () => "y"
+    });
+
+    expect(result.exitCode).toBe(ExitCodes.success);
+    expect(existsSync(marker)).toBe(true);
+  });
+
+  it("guard blocks an interactive human denial without execution", async () => {
+    const fixture = createShimFixture();
+    const marker = join(fixture.cwd, "ran");
+    writeFileSync(
+      join(fixture.cwd, "package.json"),
+      JSON.stringify({ dependencies: { leftpad: "^1.0.0" } })
+    );
+    writeFileSync(join(fixture.bin, "npm"), `#!/bin/sh\necho ran > "${marker}"\nexit 0\n`, { mode: 0o755 });
+
+    const result = await runCli(["guard", "npm", "install"], {
+      cwd: fixture.cwd,
+      homeDir: fixture.home,
+      env: { PATH: fixture.path },
+      isInteractive: true,
+      prompt: async () => "n"
+    });
+
+    expect(result.exitCode).toBe(ExitCodes.failure);
+    expect(existsSync(marker)).toBe(false);
+    expect(result.stderr).toContain("Blocked by Protaction policy");
+  });
 });
 
 interface ShimFixture {

@@ -42,13 +42,19 @@ describe("npm preview", () => {
 
   it("renders required human output sections", async () => {
     const cwd = createPreviewFixture();
+    let prompted = false;
 
     const result = await runCli(["preview", "npm", "install", "left-pad"], {
       cwd,
-      isInteractive: true
+      isInteractive: true,
+      prompt: async () => {
+        prompted = true;
+        return "y";
+      }
     });
 
     expect(result.exitCode).toBe(ExitCodes.success);
+    expect(prompted).toBe(false);
     expect(result.stdout).toContain("Protaction preview");
     expect(result.stdout).toContain("New direct dependencies:");
     expect(result.stdout).toContain("New transitive dependencies:");
@@ -58,6 +64,7 @@ describe("npm preview", () => {
     expect(result.stdout).toContain("Dependency graph:");
     expect(result.stdout).toContain("Scripts added:");
     expect(result.stdout).toContain("Risk reasons:");
+    expect(result.stdout).toContain("! required action: human-review");
   });
 
   it("renders JSON output and blocks CI when policy cannot prompt", async () => {
@@ -68,9 +75,13 @@ describe("npm preview", () => {
       isInteractive: false
     });
 
-    const plan = JSON.parse(result.stdout) as { readonly policy: { readonly decision: string } };
+    const plan = JSON.parse(result.stdout) as {
+      readonly policy: { readonly decision: string };
+      readonly requiredAction: string;
+    };
     expect(result.exitCode).toBe(ExitCodes.failure);
     expect(plan.policy.decision).toBe("block");
+    expect(plan.requiredAction).toBe("blocked");
   });
 });
 

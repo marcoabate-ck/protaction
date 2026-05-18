@@ -132,3 +132,91 @@ Done when:
 - [x] README documents npm, Homebrew, and curl installer paths
 - [x] Release workflow is protected by an approval environment
 - [x] Package dry-run and release smoke tests pass in CI
+
+## M10: Runtime Review Decisions
+
+Status: completed on 2026-05-18.
+
+Finding:
+
+- `review` is currently only a policy result, not an executable runtime decision.
+- `protaction preview` reports `review` but exits successfully without making clear what action is required.
+- Shim/guard execution blocks every decision that is not `allow`, so local reviewable operations cannot be approved by a human.
+- CI and non-interactive execution must remain deterministic and fail closed.
+
+Affected areas:
+
+- `src/policy/types.ts`
+- `src/policy/evaluate.ts`
+- `src/commands/preview/preview.ts`
+- `src/preview/render.ts`
+- `src/guard/guard.ts`
+- `src/cli/context.ts`
+- future `src/decision` runtime decision module
+- future audit event integration
+
+Implementation direction:
+
+- Keep `PolicyDecision = "allow" | "review" | "block"` as the deterministic policy result for compatibility.
+- Introduce a separate runtime decision layer that resolves policy output into an operational action.
+- Model runtime decisions separately from policy decisions, for example:
+  - `policy-allow`
+  - `allow-once`
+  - `block`
+  - `cancel`
+- Track decision source, for example:
+  - `policy`
+  - `human-prompt`
+  - `ci`
+  - `non-interactive`
+- Add a resolver such as `resolveRuntimeDecision(plan, context, options)`:
+  - `allow` resolves to a policy allow action.
+  - `block` resolves to block without prompting.
+  - `review` in CI or non-interactive mode resolves to block.
+  - `review` in local interactive mode prompts for a human decision.
+- Keep `preview` analytical:
+  - it must never execute the wrapped package manager command.
+  - it should not approve or block through a prompt by default.
+  - it should clearly expose that human review is required.
+- Make guard/shim execution operational:
+  - `allow` executes the real package manager.
+  - `block` does not execute.
+  - local interactive `review` prompts for `allow once` or `block`.
+  - local non-interactive and CI `review` fail closed.
+- Add a minimal audit event shape for decision recording, even if durable file persistence is deferred.
+
+Expected CLI behavior:
+
+- `protaction preview ...`
+  - exits `0` for successful `allow` or `review` analysis.
+  - exits `1` for `block`.
+  - JSON output includes both `policy.decision` and a stable required action such as `none`, `human-review`, or `blocked`.
+- `protaction preview --ci ...`
+  - never prompts.
+  - fails closed for policy outcomes that require review.
+- Shim/guard execution:
+  - prompts only for local interactive `review`.
+  - never prompts for `block`.
+  - never prompts in CI.
+  - does not treat `review` as implicit allow.
+
+Exit code compatibility:
+
+- Keep current exit codes for this milestone unless a focused exit-code change is explicitly planned:
+  - `0` success
+  - `1` policy block, user denial/cancel, non-interactive review required, or package manager failure
+  - `2` usage error
+  - `70` internal error
+
+Done when:
+
+- [x] runtime decision types and resolver exist separately from policy evaluation
+- [x] `preview` output clearly distinguishes policy decision from required action
+- [x] `preview` remains non-executing and does not prompt by default
+- [x] guard/shim allows local interactive users to approve `review` once
+- [x] guard/shim blocks local interactive denial/cancel without executing the package manager
+- [x] guard/shim blocks `review` in CI and non-interactive mode without prompting
+- [x] `block` never prompts
+- [x] JSON output remains backward compatible and adds required-action metadata
+- [x] minimal decision audit event shape exists and is tested
+- [x] tests cover local approval, local denial, CI review block, non-interactive review block, preview no-execute behavior, and block no-prompt behavior
