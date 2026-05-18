@@ -15,6 +15,7 @@ export function renderDoctorHuman(report: DoctorReport): string {
     "Configuration:",
     `  project  ${report.configuration.project}`,
     `  user     ${report.configuration.user}`,
+    `  accuracy ${report.configuration.accuracy}`,
     `  policy   mode: ${report.configuration.mode}, ${report.configuration.policy}`,
     "",
     "Environment:",

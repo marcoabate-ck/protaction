@@ -337,7 +337,7 @@ Done when:
 
 ## M13: Accuracy Levels And Lifecycle Source Inspection
 
-Status: planned.
+Status: in progress on 2026-05-18.
 
 Finding:
 
@@ -505,22 +505,22 @@ Security requirements:
 
 Done when:
 
-- [ ] config schema supports `accuracy: basic | intermediate | advanced`
-- [ ] defaults and init output include documented accuracy behavior
-- [ ] preview and doctor output report active accuracy
-- [ ] lifecycle hook list includes all hooks listed in this milestone
-- [ ] npm `package-lock.json` and `npm-shrinkwrap.json` are parsed into a normalized lockfile model
-- [ ] pnpm `pnpm-lock.yaml` is parsed into the normalized lockfile model
-- [ ] Yarn classic `yarn.lock` is parsed or explicitly separated from unsupported Berry cases
-- [ ] Yarn Berry lock/cache metadata is parsed where feasible or fails with explicit unsupported diagnostics
+- [x] config schema supports `accuracy: basic | intermediate | advanced`
+- [x] defaults and init output include documented accuracy behavior
+- [x] preview and doctor output report active accuracy
+- [x] lifecycle hook list includes all hooks listed in this milestone
+- [x] npm `package-lock.json` and `npm-shrinkwrap.json` are parsed into a normalized lockfile model
+- [x] pnpm `pnpm-lock.yaml` is parsed into the normalized lockfile model
+- [x] Yarn classic `yarn.lock` is parsed or explicitly separated from unsupported Berry cases
+- [x] Yarn Berry lock/cache metadata is parsed where feasible or fails with explicit unsupported diagnostics
 - [ ] workspace/importer sections are represented without collapsing unrelated workspace projects
-- [ ] `basic` remains static, local, offline, and fast
-- [ ] `intermediate` queries registry metadata for normalized lockfile packages
-- [ ] `advanced` downloads and inspects tarballs without executing package code
-- [ ] `advanced` verifies integrity when available
+- [x] `basic` remains static, local, offline, and fast
+- [x] `intermediate` queries registry metadata for normalized lockfile packages
+- [x] `advanced` downloads and inspects tarballs without executing package code
+- [x] `advanced` verifies integrity when available
 - [ ] registry and tarball fetches use caching, deduplication, bounded concurrency, and deterministic timeouts
 - [ ] private registry/auth behavior is documented and tested with token redaction
-- [ ] lifecycle findings record source confidence and accuracy level
-- [ ] policy/scoring consume lifecycle findings from all accuracy levels
-- [ ] CI/guard fail closed when configured accuracy cannot be achieved and `preview.failClosed` is enabled
+- [x] lifecycle findings record source confidence and accuracy level
+- [x] policy/scoring consume lifecycle findings from all accuracy levels
+- [x] CI/guard fail closed when configured accuracy cannot be achieved and `preview.failClosed` is enabled
 - [ ] tests cover npm package-lock, npm shrinkwrap, pnpm lockfile, Yarn classic, Yarn Berry unsupported/handled behavior, workspaces, scoped packages, aliases, duplicate versions, private registry URLs, tarball URLs, integrity mismatch, cache hits, timeout/fetch failures, all configured lifecycle hooks, and no-code-execution guarantees

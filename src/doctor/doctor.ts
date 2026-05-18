@@ -43,6 +43,7 @@ export async function createDoctorReport(options: DoctorOptions): Promise<Doctor
   const configuration = createConfigReport(
     loadedConfig.sources,
     loadedConfig.config.mode,
+    loadedConfig.config.preview.accuracy,
     Object.keys(loadedConfig.config.agents),
     loadedConfig.skippedExecutableSources
   );
@@ -95,6 +96,7 @@ function createShimReport(
 function createConfigReport(
   sources: readonly ConfigSource[],
   mode: string,
+  accuracy: string,
   agentNames: readonly string[],
   skippedExecutableSources: readonly ConfigSource[]
 ): DoctorConfigReport {
@@ -106,6 +108,7 @@ function createConfigReport(
     project: project?.path ?? null,
     user: user?.path ?? null,
     mode,
+    accuracy,
     policy: `${agentSummary}, CI pass/fail`,
     skippedExecutableConfigs: skippedExecutableSources.map((source) => source.path)
   };

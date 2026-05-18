@@ -92,6 +92,7 @@ function createPlan(decision: "allow" | "review" | "block"): PreviewPlan {
     actor: { kind: "human" },
     mode: "warn",
     packageManager: "npm",
+    accuracy: "basic",
     newDirectDependencies: [],
     newTransitiveDependencies: [],
     updatedPackages: [],

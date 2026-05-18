@@ -2,6 +2,7 @@ import type { PartialProtactionConfig, ProtactionConfig } from "./types.js";
 
 const operatingModes = new Set(["monitor", "warn", "strict"]);
 const severities = new Set(["low", "medium", "high", "critical"]);
+const accuracies = new Set(["basic", "intermediate", "advanced"]);
 
 export function validatePartialConfig(value: unknown, source: string): PartialProtactionConfig {
   if (!isRecord(value)) {
@@ -19,6 +20,11 @@ export function validatePartialConfig(value: unknown, source: string): PartialPr
   const detect = value.detect;
   if (isRecord(detect) && "blockSeverity" in detect && !severities.has(String(detect.blockSeverity))) {
     throw new Error(`Config ${source} has invalid detect.blockSeverity.`);
+  }
+
+  const preview = value.preview;
+  if (isRecord(preview) && "accuracy" in preview && !accuracies.has(String(preview.accuracy))) {
+    throw new Error(`Config ${source} has invalid preview.accuracy.`);
   }
 
   return value as PartialProtactionConfig;

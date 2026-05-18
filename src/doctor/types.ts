@@ -23,6 +23,7 @@ export interface DoctorConfigReport {
   readonly project: string | null;
   readonly user: string | null;
   readonly mode: string;
+  readonly accuracy: string;
   readonly policy: string;
   readonly skippedExecutableConfigs: readonly string[];
 }

@@ -23,6 +23,7 @@ export function createDefaultConfig(): ProtactionConfig {
     },
     preview: {
       mode: "interactive",
+      accuracy: "basic",
       failClosed: true,
       blockOnNewLifecycleScripts: true,
       blockIfPublishedWithin: "1h",
