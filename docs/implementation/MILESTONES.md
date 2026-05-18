@@ -75,14 +75,14 @@ Done when:
 
 ## M6: Shim
 
-Status: not started.
+Status: completed on 2026-05-18.
 
 Done when:
 
-- [ ] npm shim can be installed, diagnosed, and removed
-- [ ] anti-recursion works
-- [ ] shim delegates through guard runtime
-- [ ] doctor reports shim state accurately
+- [x] npm shim can be installed, diagnosed, and removed
+- [x] anti-recursion works
+- [x] shim delegates through guard runtime
+- [x] doctor reports shim state accurately
 
 ## M7: pnpm And Yarn
 

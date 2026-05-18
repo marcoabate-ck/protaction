@@ -3,6 +3,8 @@ import { runDetectCommand } from "../commands/detect/detect.js";
 import { runDoctorCommand } from "../commands/doctor/doctor.js";
 import { runInitCommand } from "../commands/init/init.js";
 import { runPreviewCommand } from "../commands/preview/preview.js";
+import { runShimCommand } from "../commands/shim/shim.js";
+import { runGuardCommand } from "../guard/guard.js";
 import { createProcessCliContext, type CliContext } from "./context.js";
 import { findCommandHelp, renderCommandHelp, renderRootHelp } from "./help.js";
 
@@ -20,6 +22,10 @@ export async function runCli(
 
   if (commandName === undefined || isHelpFlag(commandName)) {
     return ok(renderRootHelp());
+  }
+
+  if (commandName === "guard") {
+    return runGuardCommand(commandArgs, context);
   }
 
   const commandHelp = findCommandHelp(commandName);
@@ -49,6 +55,10 @@ export async function runCli(
 
   if (commandName === "detect") {
     return runDetectCommand(commandArgs, context);
+  }
+
+  if (commandName === "shim") {
+    return runShimCommand(commandArgs, context);
   }
 
   return ok(renderMilestonePlaceholder(commandHelp.name));

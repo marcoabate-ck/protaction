@@ -13,6 +13,9 @@ export type { PolicyActor, PolicyEvaluation, PolicySubject } from "./policy/type
 export { buildNpmPreviewPlan } from "./preview/npm-preview.js";
 export { renderPreviewHuman, renderPreviewJson } from "./preview/render.js";
 export type { PreviewPlan } from "./preview/types.js";
+export { getShimStatus, installShim, removeShim } from "./shim/manager.js";
+export { resolveRealPackageManagerBinary } from "./shim/resolver.js";
+export type { ShimStatus } from "./shim/types.js";
 export { ScoringReasonIds, reason } from "./scoring/reasons.js";
 export { labelForScore, scoreRisk } from "./scoring/scoring.js";
 export type { RiskLabel, RiskReason, RiskScore } from "./scoring/types.js";

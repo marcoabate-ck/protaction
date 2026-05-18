@@ -1,9 +1,10 @@
-import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { loadConfig } from "../config/loader.js";
 import type { ConfigSource, PackageManagerName } from "../config/types.js";
 import { findExecutable, hasAnyPath, splitPath } from "./path.js";
+import { getShimPaths } from "../shim/paths.js";
+import { getShimStatus } from "../shim/manager.js";
 import type {
   DoctorConfigReport,
   DoctorEnvironmentReport,
@@ -24,7 +25,7 @@ export interface DoctorOptions {
 export async function createDoctorReport(options: DoctorOptions): Promise<DoctorReport> {
   const env = options.env ?? process.env;
   const home = options.homeDir ?? homedir();
-  const shimDir = join(home, ".protaction", "shims");
+  const shimDir = getShimPaths(home).shimDir;
   const pathEntries = splitPath(env.PATH);
   const loadedConfig = await loadConfig({
     cwd: options.cwd,
@@ -36,7 +37,7 @@ export async function createDoctorReport(options: DoctorOptions): Promise<Doctor
     createPackageManagerReport(name, pathEntries, shimDir)
   );
   const shimReports = packageManagers.map((name) =>
-    createShimReport(name, pathEntries, shimDir)
+    createShimReport(name, pathEntries, home)
   );
   const environment = createEnvironmentReport(env, pathEntries, shimReports);
   const configuration = createConfigReport(
@@ -77,33 +78,17 @@ function createPackageManagerReport(
 function createShimReport(
   name: PackageManagerName,
   pathEntries: readonly string[],
-  shimDir: string
+  homeDir: string
 ): DoctorShimReport {
-  const shimPath = join(shimDir, name);
-  const installed = existsSync(shimPath);
-  const resolvedPath = findExecutable(name, pathEntries);
-  const realPath = findExecutable(name, pathEntries, { skipDirectories: [shimDir] });
-  const active = installed && resolvedPath !== undefined && resolve(resolvedPath) === resolve(shimPath);
-  const recursionRisk = active && realPath !== undefined && resolve(realPath) === resolve(shimPath);
-
-  if (!installed) {
-    return {
-      name,
-      status: "not installed",
-      path: shimPath,
-      realPath,
-      recursionRisk: false,
-      detail: "not installed"
-    };
-  }
+  const status = getShimStatus(name, pathEntries, homeDir);
 
   return {
     name,
-    status: active ? "active" : "inactive",
-    path: shimPath,
-    realPath,
-    recursionRisk,
-    detail: active ? `${shimDir} before real ${name} in PATH` : "shim installed but not first in PATH"
+    status: status.state,
+    path: status.shimPath,
+    realPath: status.realBinaryPath ?? undefined,
+    recursionRisk: status.recursionRisk,
+    detail: status.detail
   };
 }
 

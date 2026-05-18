@@ -1,0 +1,73 @@
+import { spawnSync } from "node:child_process";
+import { homedir } from "node:os";
+import { buildNpmPreviewPlan } from "../preview/npm-preview.js";
+import { renderPreviewHuman } from "../preview/render.js";
+import { splitPath } from "../doctor/path.js";
+import { resolveRealPackageManagerBinary } from "../shim/resolver.js";
+import { ExitCodes } from "../shared/exit-codes.js";
+import type { CliContext } from "../cli/context.js";
+import type { CliResult } from "../cli/router.js";
+import type { PackageManagerName } from "../config/types.js";
+
+export async function runGuardCommand(args: readonly string[], context: CliContext): Promise<CliResult> {
+  const [packageManager, ...packageManagerArgs] = args;
+  if (packageManager !== "npm") {
+    return {
+      exitCode: ExitCodes.usage,
+      stdout: "",
+      stderr: "Guard runtime currently supports npm only."
+    };
+  }
+
+  const pathEntries = splitPath(context.env?.PATH);
+  const homeDir = context.homeDir ?? homedir();
+  const resolution = resolveRealPackageManagerBinary(packageManager, pathEntries, homeDir);
+  if (resolution.resolvedPath === null || resolution.recursionRisk) {
+    return {
+      exitCode: ExitCodes.failure,
+      stdout: "",
+      stderr: resolution.error ?? `Refusing recursive ${packageManager} shim execution.`
+    };
+  }
+
+  const preview = await buildNpmPreviewPlan({
+    cwd: context.cwd,
+    homeDir,
+    commandArgs: packageManagerArgs.length === 0 ? ["install"] : packageManagerArgs,
+    actor: context.env?.CI === "true" ? { kind: "ci" } : { kind: "human" },
+    ci: context.env?.CI === "true",
+    interactive: context.isInteractive
+  });
+
+  if (preview.policy.decision !== "allow") {
+    return {
+      exitCode: ExitCodes.failure,
+      stdout: renderPreviewHuman(preview),
+      stderr: `Blocked by Protaction policy before running ${packageManager}.`
+    };
+  }
+
+  const result = spawnSync(resolution.resolvedPath, packageManagerArgs, {
+    cwd: context.cwd,
+    env: context.env,
+    stdio: "inherit"
+  });
+
+  if (result.error !== undefined) {
+    return {
+      exitCode: ExitCodes.failure,
+      stdout: "",
+      stderr: result.error.message
+    };
+  }
+
+  return {
+    exitCode: (result.status ?? ExitCodes.failure) as CliResult["exitCode"],
+    stdout: "",
+    stderr: ""
+  };
+}
+
+export function isSupportedGuardPackageManager(value: string): value is PackageManagerName {
+  return value === "npm";
+}
