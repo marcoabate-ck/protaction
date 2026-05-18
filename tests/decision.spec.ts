@@ -130,6 +130,7 @@ function createPlan(decision: "allow" | "review" | "block"): PreviewPlan {
           }]
     },
     requiredAction: decision === "allow" ? "none" : decision === "review" ? "human-review" : "blocked",
+    baselineObservations: [],
     limitations: []
   };
 }

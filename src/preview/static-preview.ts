@@ -10,7 +10,13 @@ import { requiredActionForPolicyDecision } from "../decision/required-action.js"
 import { ScoringReasonIds, reason } from "../scoring/reasons.js";
 import { scoreRisk } from "../scoring/scoring.js";
 import type { RiskReason } from "../scoring/types.js";
-import type { DependencyAddition, LifecycleScriptChange, PreviewPlan, RegistryChange } from "./types.js";
+import type {
+  DependencyAddition,
+  LifecycleScriptChange,
+  PreviewObservation,
+  PreviewPlan,
+  RegistryChange
+} from "./types.js";
 
 const defaultRegistry = "https://registry.npmjs.org";
 const lifecycleScriptNames = new Set(["preinstall", "install", "postinstall", "prepare"]);
@@ -35,8 +41,9 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
   const newDirectDependencies = uniqueDependencies([...requestedDependencies, ...manifestMissingFromLock]);
   const currentPackageCount = countLockPackages(snapshot.lockfile?.packages);
   const plannedPackageCount = currentPackageCount + newDirectDependencies.length;
-  const registryChanges = detectRegistryChanges(snapshot.lockfile?.packages);
-  const scriptsAdded = detectLifecycleScripts(snapshot.lockfile?.packages);
+  const baselineObservations = detectBaselineObservations(snapshot.lockfile?.packages);
+  const registryChanges: readonly RegistryChange[] = [];
+  const scriptsAdded: readonly LifecycleScriptChange[] = [];
   const limitations = buildLimitations(
     options.packageManager,
     options.classification.packageSpecs.length,
@@ -89,6 +96,7 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
     risk,
     policy,
     requiredAction: requiredActionForPolicyDecision(policy.decision),
+    baselineObservations,
     limitations
   };
 }
@@ -159,7 +167,18 @@ function countLockPackages(packages: Readonly<Record<string, NpmLockPackage>> | 
   return Object.keys(packages).filter((path) => path.startsWith("node_modules/")).length;
 }
 
-function detectRegistryChanges(packages: Readonly<Record<string, NpmLockPackage>> | undefined): readonly RegistryChange[] {
+function detectBaselineObservations(
+  packages: Readonly<Record<string, NpmLockPackage>> | undefined
+): readonly PreviewObservation[] {
+  return [
+    ...detectCurrentNonDefaultRegistries(packages),
+    ...detectCurrentLifecycleScripts(packages)
+  ].sort((left, right) => `${left.kind}:${left.packageName}:${left.evidence}`.localeCompare(`${right.kind}:${right.packageName}:${right.evidence}`));
+}
+
+function detectCurrentNonDefaultRegistries(
+  packages: Readonly<Record<string, NpmLockPackage>> | undefined
+): readonly PreviewObservation[] {
   if (packages === undefined) {
     return [];
   }
@@ -168,10 +187,13 @@ function detectRegistryChanges(packages: Readonly<Record<string, NpmLockPackage>
     .filter(([path, item]) => path.startsWith("node_modules/") && item.resolved !== undefined)
     .map(([path, item]) => ({
       packageName: path.replace(/^node_modules\//, ""),
-      from: defaultRegistry,
-      to: registryOrigin(item.resolved ?? defaultRegistry)
+      version: item.version,
+      evidence: `resolved from ${registryOrigin(item.resolved ?? defaultRegistry)}`,
+      severity: "warning" as const,
+      kind: "current-non-default-registry" as const,
+      attributableToCurrentOperation: false as const
     }))
-    .filter((change) => change.to !== defaultRegistry)
+    .filter((observation) => observation.evidence !== `resolved from ${defaultRegistry}`)
     .sort((left, right) => left.packageName.localeCompare(right.packageName));
 }
 
@@ -184,12 +206,14 @@ function registryOrigin(resolved: string): string {
   }
 }
 
-function detectLifecycleScripts(packages: Readonly<Record<string, NpmLockPackage>> | undefined): readonly LifecycleScriptChange[] {
+function detectCurrentLifecycleScripts(
+  packages: Readonly<Record<string, NpmLockPackage>> | undefined
+): readonly PreviewObservation[] {
   if (packages === undefined) {
     return [];
   }
 
-  const changes: LifecycleScriptChange[] = [];
+  const observations: PreviewObservation[] = [];
   for (const [path, item] of Object.entries(packages)) {
     if (!path.startsWith("node_modules/")) {
       continue;
@@ -202,27 +226,29 @@ function detectLifecycleScripts(packages: Readonly<Record<string, NpmLockPackage
         continue;
       }
 
-      changes.push({
+      observations.push({
+        kind: "current-lifecycle-script",
         packageName,
         version,
-        script,
-        command,
-        status: "unconfigured"
+        evidence: `${script}: ${command}`,
+        severity: "warning",
+        attributableToCurrentOperation: false
       });
     }
 
     if (item.hasInstallScript === true && item.scripts === undefined) {
-      changes.push({
+      observations.push({
+        kind: "current-lifecycle-script",
         packageName,
         version,
-        script: "install",
-        command: "unknown install script from lockfile metadata",
-        status: "needs review"
+        evidence: "install: unknown install script from lockfile metadata",
+        severity: "warning",
+        attributableToCurrentOperation: false
       });
     }
   }
 
-  return changes.sort((left, right) => `${left.packageName}:${left.script}`.localeCompare(`${right.packageName}:${right.script}`));
+  return observations.sort((left, right) => `${left.packageName}:${left.evidence}`.localeCompare(`${right.packageName}:${right.evidence}`));
 }
 
 function buildLimitations(packageManager: PackageManagerName, requestedDependencyCount: number, hasLockfile: boolean): readonly string[] {

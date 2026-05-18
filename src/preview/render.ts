@@ -1,4 +1,11 @@
-import type { DependencyAddition, DependencyUpdate, LifecycleScriptChange, PreviewPlan, RegistryChange } from "./types.js";
+import type {
+  DependencyAddition,
+  DependencyUpdate,
+  LifecycleScriptChange,
+  PreviewObservation,
+  PreviewPlan,
+  RegistryChange
+} from "./types.js";
 
 export function renderPreviewHuman(plan: PreviewPlan): string {
   return [
@@ -37,6 +44,9 @@ export function renderPreviewHuman(plan: PreviewPlan): string {
     "",
     "Decision required:",
     ...renderScripts(plan.decisionRequired, "!"),
+    "",
+    "Baseline observations:",
+    ...renderBaselineObservations(plan.baselineObservations),
     "",
     "Risk reasons:",
     ...renderRiskReasons(plan),
@@ -106,6 +116,18 @@ function renderScripts(items: readonly LifecycleScriptChange[], marker: "+" | "-
   return items.map((item) =>
     `${marker} ${item.packageName}@${item.version} ${item.script}  ${item.command}       ${item.status}`
   );
+}
+
+function renderBaselineObservations(items: readonly PreviewObservation[]): readonly string[] {
+  if (items.length === 0) {
+    return ["  none"];
+  }
+
+  return items.map((item) => `! ${item.kind} ${item.packageName}${renderVersion(item)}  ${item.evidence}`);
+}
+
+function renderVersion(item: PreviewObservation): string {
+  return item.version === undefined ? "" : `@${item.version}`;
 }
 
 function renderRiskReasons(plan: PreviewPlan): readonly string[] {
