@@ -1,79 +1,53 @@
 # Protaction
 
-Protaction is a terminal-first Node.js/TypeScript CLI for safer package manager workflows. It previews package manager operations before execution, scans local codebases for suspicious execution paths, and can install explicit package manager shims for ongoing protection.
+Protaction is a terminal-first CLI that helps developers, CI jobs, platform teams, and AI coding agents run package manager workflows with stronger supply-chain guardrails.
 
-It is designed for local developers, CI, platform teams, and AI coding agents that need deterministic guardrails around dependency changes and lifecycle scripts.
+It can preview package manager operations before they execute, scan local projects for suspicious execution paths, and install explicit shims so familiar commands such as `npm install`, `pnpm add`, or `yarn install` can be routed through Protaction.
 
 Repository: [marcoabate-ck/protaction](https://github.com/marcoabate-ck/protaction)
 
 ## Requirements
 
 - Node.js `>=22.13.0`
-- pnpm `11.1.2`
-
-This repository pins pnpm through `packageManager` and `.nvmrc`. The workspace also sets:
-
-- `minimumReleaseAge: 1440`, delaying newly published packages by 24 hours, including transitives.
-- `onlyBuiltDependencies: [esbuild]`, so dependency lifecycle/build scripts are not broadly pre-approved. `esbuild` is narrowly allowed because Protaction uses it to build the release bundle.
+- npm, pnpm, or Yarn for the package manager workflows you want Protaction to guard
 
 ## Install
 
-From npm:
+Install from npm:
 
 ```sh
 npm install -g protaction
 ```
 
-From Homebrew after a release has published `Formula/protaction.rb`:
+Install from Homebrew:
 
 ```sh
 brew install marcoabate-ck/protaction/protaction
 ```
 
-From GitHub Releases with checksum verification:
+Install from GitHub Releases with checksum verification:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/marcoabate-ck/protaction/main/install.sh | sh
 ```
 
-The shell installer downloads `protaction.mjs` from GitHub Releases, verifies `protaction.mjs.sha256`, installs into `~/.protaction/bin`, and prints PATH instructions. It does not mutate shell profiles.
+The shell installer downloads the release bundle, verifies its SHA-256 checksum, installs `protaction` into `~/.protaction/bin`, and prints PATH instructions. It does not mutate shell profiles.
 
-From a checkout:
-
-```sh
-pnpm install
-pnpm run build
-pnpm link --global
-```
-
-After publishing, the package is intended to expose:
+Check the installation:
 
 ```sh
 protaction --help
 ```
 
-## Release
-
-Releases are tag-driven. A tag such as `v0.1.0` runs `.github/workflows/release.yml`, which:
-
-- tests, builds, lints, and typechecks;
-- builds the self-contained `release/protaction.mjs` bundle;
-- creates SHA-256 checksum files;
-- renders `Formula/protaction.rb`;
-- publishes to npm with provenance through trusted publishing/OIDC;
-- uploads release assets to GitHub Releases.
-
-The release jobs use the protected `release` environment.
-
 ## Quickstart
 
-Create a conservative data-only config:
+Create a conservative project config:
 
 ```sh
 protaction init --yes
 ```
 
-Preview a package manager operation without executing the package manager:
+Preview a package manager command without executing it:
 
 ```sh
 protaction preview npm install
@@ -85,17 +59,42 @@ Scan the current project without executing project code:
 
 ```sh
 protaction detect
-protaction detect --json
 ```
 
-Inspect local package manager and shim resolution:
+Diagnose package managers, shims, config, PATH, and active policy:
 
 ```sh
 protaction doctor
-protaction doctor --json
 ```
 
-Install explicit shims:
+## Common Workflows
+
+### Preview Dependency Changes
+
+Use `preview` before running install, add, or update commands:
+
+```sh
+protaction preview npm install
+protaction preview pnpm add lodash
+protaction preview yarn upgrade
+```
+
+Preview output includes a deterministic risk score, risk label, reason ids, dependency categories, lifecycle script changes, and policy decisions. Protaction does not execute the wrapped package manager command during preview.
+
+### Scan A Codebase
+
+Use `detect` to inspect project files, package scripts, and tooling config without importing or executing project code:
+
+```sh
+protaction detect
+protaction detect --json
+```
+
+Findings include stable rule ids, severity, confidence, evidence, and recommendations.
+
+### Install Package Manager Shims
+
+Shims are explicit and reversible. They let Protaction guard familiar package manager commands by placing controlled wrappers earlier in your PATH.
 
 ```sh
 protaction shim --npm
@@ -104,14 +103,33 @@ protaction shim --yarn
 protaction shim status --all
 ```
 
-Remove shims:
+Remove shims when you no longer need them:
 
 ```sh
 protaction shim remove --npm
 protaction shim remove --all
 ```
 
-## Configuration Example
+### Diagnose An Environment
+
+Use `doctor` when you need to understand which package manager binaries are active and whether Protaction is guarding the expected paths:
+
+```sh
+protaction doctor
+protaction doctor --json
+```
+
+Doctor reports package manager discovery, real binary paths, shim status, PATH ordering, config sources, active policy, Corepack, nvm, mise, asdf, and Volta. It reports environment state without mutating your shell, PATH, shims, or project files.
+
+## Configuration
+
+Create a default config with:
+
+```sh
+protaction init --yes
+```
+
+Example:
 
 ```yaml
 schemaVersion: 1
@@ -154,11 +172,11 @@ Supported project config files:
 - `protaction.config.js`
 - `protaction.config.ts`
 
-JSON and YAML are data-only. JS and TS config are executable and are loaded only when explicitly allowed by the relevant command.
+JSON and YAML are data-only. JS and TS configs are executable code and are loaded only when explicitly allowed by the relevant command.
 
-## CI
+## CI And Automation
 
-CI must be non-interactive. Use JSON output and treat non-zero exit codes as policy failures:
+CI must be deterministic and non-interactive. Use JSON output and treat non-zero exit codes as policy failures:
 
 ```sh
 protaction preview --ci --json --actor codex npm install
@@ -166,35 +184,57 @@ protaction detect --json
 protaction doctor --json
 ```
 
-In CI, `warn` thresholds fail instead of prompting.
+In CI, `warn` thresholds fail instead of prompting. Unknown AI-agent identities fall back to the default agent policy.
 
 ## Security Boundaries
 
 Protaction guarantees these baseline boundaries:
 
-- Preview does not execute the wrapped package manager command.
-- Detect does not execute project code or import JS/TS project config.
-- Doctor reports environment state without mutating PATH, shell profiles, shims, or config.
-- Init does not install shims, mutate shell profiles, install dependencies, or execute project code.
+- `preview` does not execute the wrapped package manager command.
+- `detect` does not execute project code or import JS/TS project config.
+- `doctor` reports environment state without mutating PATH, shell profiles, shims, package manager config, or project files.
+- `init` does not install shims, mutate shell profiles, install dependencies, or execute project code.
 - Shims are explicit, reversible, and resolve the real package manager while skipping Protaction shim paths.
 - CI never prompts.
 
 ## Limitations
 
-Current preview is static and offline. It uses manifest and available lockfile metadata, but it does not fetch registry metadata or fully resolve future transitive dependency graphs. pnpm and Yarn preview support currently covers install/add/update basics and reports limitations where full lockfile parsing is not yet available.
+Current preview is static and offline. It uses manifest and available lockfile metadata, but it does not fetch registry metadata or fully resolve future transitive dependency graphs.
 
-Detection is deterministic and intentionally conservative. False positives are expected; findings include stable rule ids, evidence, severity, confidence, and recommendations to make review manageable.
+pnpm and Yarn preview support currently covers install, add, and update basics and reports limitations where full lockfile parsing is not yet available.
 
-## Development
+Detection is deterministic and intentionally conservative. False positives are expected; findings include rule ids, evidence, severity, confidence, and recommendations to make review manageable.
+
+## Contributing
+
+This project uses Node.js, TypeScript, Vitest, and pnpm.
+
+The repository pins pnpm through `packageManager` and `.nvmrc`. The workspace also sets:
+
+- `minimumReleaseAge: 1440`, delaying newly published packages by 24 hours, including transitives.
+- `onlyBuiltDependencies: [esbuild]`, so dependency lifecycle/build scripts are not broadly pre-approved. `esbuild` is narrowly allowed because Protaction uses it to build the release bundle.
+
+Set up a checkout:
 
 ```sh
 pnpm install
+pnpm run build
+pnpm link --global
+```
+
+Run local checks:
+
+```sh
 pnpm test
 pnpm run build
 pnpm run lint
 pnpm run typecheck
 pnpm run pack:dry-run
 ```
+
+Releases are tag-driven. A tag such as `v0.1.0` runs `.github/workflows/release.yml`, which tests, builds, lints, typechecks, builds the release bundle, renders the Homebrew formula, publishes to npm with provenance through trusted publishing/OIDC, and uploads release assets to GitHub Releases.
+
+The release jobs use the protected `release` environment.
 
 ## Documentation
 
