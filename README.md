@@ -81,6 +81,12 @@ protaction preview yarn upgrade
 
 Preview output includes a deterministic risk score, risk label, reason ids, dependency categories, lifecycle script changes, and policy decisions. Protaction does not execute the wrapped package manager command during preview.
 
+Preview accuracy is configurable:
+
+- `basic`: local and offline; uses manifests and parsed lockfiles only.
+- `intermediate`: also queries registry metadata for lifecycle scripts.
+- `advanced`: also downloads package tarballs, verifies integrity when present, and reads `package/package.json` without executing code.
+
 ### Scan A Codebase
 
 Use `detect` to inspect project files, package scripts, and tooling config without importing or executing project code:
@@ -144,6 +150,10 @@ packageManagers:
   yarn:
     enabled: true
     preview: auto
+preview:
+  mode: interactive
+  accuracy: basic
+  failClosed: true
 detect:
   enabled: true
   blockSeverity: high
@@ -199,9 +209,9 @@ Protaction guarantees these baseline boundaries:
 
 ## Limitations
 
-Current preview is static and offline. It uses manifest and available lockfile metadata, but it does not fetch registry metadata or fully resolve future transitive dependency graphs.
+`basic` preview is static and offline. Higher accuracy levels may use registry requests or tarball downloads. Auth tokens from `NPM_TOKEN` or `NODE_AUTH_TOKEN` are redacted from output and cache keys.
 
-pnpm and Yarn preview support currently covers install, add, and update basics and reports limitations where full lockfile parsing is not yet available.
+Yarn Berry lockfile parsing is reported as unsupported when it cannot be reconstructed safely.
 
 Detection is deterministic and intentionally conservative. False positives are expected; findings include rule ids, evidence, severity, confidence, and recommendations to make review manageable.
 

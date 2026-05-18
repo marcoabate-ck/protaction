@@ -15,6 +15,7 @@ export interface NormalizedPackage {
   readonly scripts?: Readonly<Record<string, string>>;
   readonly hasInstallScript?: boolean;
   readonly source: "lockfile" | "registry" | "tarball";
+  readonly workspace?: string;
 }
 
 export type LockfileReliability = "authoritative" | "unsupported";
@@ -42,6 +43,14 @@ export interface TarballInspectionResult {
 
 const registryMetadataCache = new Map<string, RegistryMetadataResult>();
 const tarballInspectionCache = new Map<string, TarballInspectionResult>();
+const requestTimeoutMs = 10_000;
+const maxTarballBytes = 50 * 1024 * 1024;
+const maxTarEntries = 20_000;
+
+export function clearPreviewArtifactCaches(): void {
+  registryMetadataCache.clear();
+  tarballInspectionCache.clear();
+}
 
 export function readProjectSnapshot(cwd: string, packageManager: PackageManagerName): ProjectPreviewSnapshot {
   if (packageManager === "npm") {
@@ -222,7 +231,8 @@ function parsePnpmPackages(value: unknown): readonly NormalizedPackage[] {
       integrity: readStringPath(item, ["resolution", "integrity"]),
       scripts: filterLifecycleScripts(isRecord(item.scripts) ? stringifyRecord(item.scripts) : undefined),
       hasInstallScript: item.requiresBuild === true,
-      source: "lockfile"
+      source: "lockfile",
+      workspace: workspaceForPackage(value, identity.name)
     };
   });
 }
@@ -260,16 +270,17 @@ async function fetchRegistryMetadata(item: NormalizedPackage): Promise<RegistryM
     return { error: `Registry metadata unavailable for ${item.name}: version is unknown.`, cacheHit: false };
   }
 
-  const key = `https://registry.npmjs.org/${item.name}@${item.version}`;
+  const metadataUrl = registryMetadataUrl(item);
+  const key = sanitizeCacheKey(metadataUrl);
   const cached = registryMetadataCache.get(key);
   if (cached !== undefined) {
     return { ...cached, cacheHit: true };
   }
 
   try {
-    const encodedName = item.name.startsWith("@") ? item.name.replace("/", "%2F") : item.name;
-    const response = await fetch(`https://registry.npmjs.org/${encodedName}/${item.version}`, {
-      signal: AbortSignal.timeout(10_000)
+    const response = await fetch(metadataUrl, {
+      headers: authHeaders(),
+      signal: AbortSignal.timeout(requestTimeoutMs)
     });
     if (!response.ok) {
       return cacheRegistryResult(key, { error: `Registry metadata unavailable for ${item.name}@${item.version}: HTTP ${response.status}.`, cacheHit: false });
@@ -293,7 +304,7 @@ async function fetchRegistryMetadata(item: NormalizedPackage): Promise<RegistryM
       cacheHit: false
     });
   } catch (error) {
-    return cacheRegistryResult(key, { error: `Registry metadata unavailable for ${item.name}@${item.version}: ${error instanceof Error ? error.message : String(error)}.`, cacheHit: false });
+    return cacheRegistryResult(key, { error: redactSecrets(`Registry metadata unavailable for ${item.name}@${item.version}: ${error instanceof Error ? error.message : String(error)}.`), cacheHit: false });
   }
 }
 
@@ -302,7 +313,7 @@ async function inspectTarball(item: NormalizedPackage): Promise<TarballInspectio
     return { error: `Tarball unavailable for ${item.name}@${item.version}: no resolved URL.`, cacheHit: false };
   }
 
-  const key = `${item.resolved}\u0000${item.integrity ?? ""}`;
+  const key = `${sanitizeCacheKey(item.resolved)}\u0000${item.integrity ?? ""}`;
   const cached = tarballInspectionCache.get(key);
   if (cached !== undefined) {
     return { ...cached, cacheHit: true };
@@ -310,13 +321,18 @@ async function inspectTarball(item: NormalizedPackage): Promise<TarballInspectio
 
   try {
     const response = await fetch(item.resolved, {
-      signal: AbortSignal.timeout(10_000)
+      headers: authHeaders(),
+      signal: AbortSignal.timeout(requestTimeoutMs)
     });
     if (!response.ok) {
       return cacheTarballResult(key, { error: `Tarball unavailable for ${item.name}@${item.version}: HTTP ${response.status}.`, cacheHit: false });
     }
 
     const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.byteLength > maxTarballBytes) {
+      return cacheTarballResult(key, { error: `Tarball unavailable for ${item.name}@${item.version}: tarball exceeds ${maxTarballBytes} bytes.`, cacheHit: false });
+    }
+
     const integrityVerified = verifyIntegrity(buffer, item.integrity);
     if (integrityVerified === false) {
       return cacheTarballResult(key, { error: `Tarball integrity mismatch for ${item.name}@${item.version}.`, integrityVerified: false, cacheHit: false });
@@ -340,7 +356,7 @@ async function inspectTarball(item: NormalizedPackage): Promise<TarballInspectio
       cacheHit: false
     });
   } catch (error) {
-    return cacheTarballResult(key, { error: `Tarball unavailable for ${item.name}@${item.version}: ${error instanceof Error ? error.message : String(error)}.`, cacheHit: false });
+    return cacheTarballResult(key, { error: redactSecrets(`Tarball unavailable for ${item.name}@${item.version}: ${error instanceof Error ? error.message : String(error)}.`), cacheHit: false });
   }
 }
 
@@ -400,6 +416,48 @@ function parseYarnDescriptor(header: string): { readonly name: string; readonly 
   return { name: first.slice(0, atIndex) };
 }
 
+function registryMetadataUrl(item: NormalizedPackage): string {
+  const encodedName = item.name.startsWith("@") ? item.name.replace("/", "%2F") : item.name;
+  const defaultUrl = `https://registry.npmjs.org/${encodedName}/${item.version}`;
+  if (item.resolved === undefined) {
+    return defaultUrl;
+  }
+
+  try {
+    const resolved = new URL(item.resolved);
+    return `${resolved.origin}/${encodedName}/${item.version}`;
+  } catch {
+    return defaultUrl;
+  }
+}
+
+function authHeaders(): HeadersInit {
+  const token = process.env.NPM_TOKEN ?? process.env.NODE_AUTH_TOKEN;
+  return token === undefined || token.length === 0 ? {} : { authorization: `Bearer ${token}` };
+}
+
+function sanitizeCacheKey(value: string): string {
+  try {
+    const url = new URL(value);
+    url.username = "";
+    url.password = "";
+    return url.toString();
+  } catch {
+    return redactSecrets(value);
+  }
+}
+
+function redactSecrets(value: string): string {
+  let redacted = value.replace(/\/\/([^:@/\s]+):([^@/\s]+)@/gu, "//<redacted>@");
+  for (const secret of [process.env.NPM_TOKEN, process.env.NODE_AUTH_TOKEN]) {
+    if (secret !== undefined && secret.length > 0) {
+      redacted = redacted.split(secret).join("<redacted>");
+    }
+  }
+
+  return redacted;
+}
+
 function matchYarnField(block: string, field: string): string | undefined {
   const match = new RegExp(`^\\s*${field}\\s+"?([^"\\n]+)"?`, "mu").exec(block);
   return match?.[1];
@@ -427,7 +485,13 @@ function verifyIntegrity(buffer: Buffer, integrity: string | undefined): boolean
 function readPackageJsonFromTarball(buffer: Buffer): { readonly name?: string; readonly version?: string; readonly scripts?: Readonly<Record<string, string>> } | null {
   const tar = gunzipSync(buffer);
   let offset = 0;
+  let entries = 0;
   while (offset + 512 <= tar.length) {
+    entries += 1;
+    if (entries > maxTarEntries) {
+      throw new Error(`tarball exceeds ${maxTarEntries} archive entries`);
+    }
+
     const header = tar.subarray(offset, offset + 512);
     if (header.every((value) => value === 0)) {
       return null;
@@ -475,6 +539,29 @@ function cacheRegistryResult(key: string, result: RegistryMetadataResult): Regis
 function cacheTarballResult(key: string, result: TarballInspectionResult): TarballInspectionResult {
   tarballInspectionCache.set(key, result);
   return result;
+}
+
+function workspaceForPackage(value: unknown, packageName: string): string | undefined {
+  if (!isRecord(value) || !isRecord(value.importers)) {
+    return undefined;
+  }
+
+  for (const [workspace, rawImporter] of Object.entries(value.importers)) {
+    if (!isRecord(rawImporter)) {
+      continue;
+    }
+
+    const dependencies = [
+      rawImporter.dependencies,
+      rawImporter.devDependencies,
+      rawImporter.optionalDependencies
+    ].filter(isRecord);
+    if (dependencies.some((items) => packageName in items)) {
+      return workspace;
+    }
+  }
+
+  return undefined;
 }
 
 function stringifyRecord(value: Readonly<Record<string, unknown>>): Readonly<Record<string, string>> {

@@ -128,11 +128,15 @@ function renderBaselineObservations(items: readonly PreviewObservation[]): reado
     return ["  none"];
   }
 
-  return items.map((item) => `! ${item.kind} ${item.packageName}${renderVersion(item)}  ${item.evidence}`);
+  return items.map((item) => `! ${item.kind} ${item.packageName}${renderVersion(item)}${renderWorkspace(item)}  ${item.evidence}`);
 }
 
 function renderVersion(item: PreviewObservation): string {
   return item.version === undefined ? "" : `@${item.version}`;
+}
+
+function renderWorkspace(item: PreviewObservation): string {
+  return item.workspace === undefined ? "" : ` [${item.workspace}]`;
 }
 
 function renderRiskReasons(plan: PreviewPlan): readonly string[] {

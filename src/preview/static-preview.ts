@@ -240,6 +240,7 @@ function detectCurrentNonDefaultRegistries(
     .map((item) => ({
       packageName: item.name,
       version: item.version,
+      workspace: item.workspace,
       evidence: `resolved from ${registryOrigin(item.resolved ?? defaultRegistry)}`,
       severity: "warning" as const,
       kind: "current-non-default-registry" as const,
@@ -268,6 +269,7 @@ function detectCurrentLifecycleScripts(
         kind: "current-lifecycle-script",
         packageName: item.name,
         version: item.version,
+        workspace: item.workspace,
         evidence: `${script}: ${command}`,
         severity: "warning",
         attributableToCurrentOperation: false
@@ -279,6 +281,7 @@ function detectCurrentLifecycleScripts(
         kind: "current-lifecycle-script",
         packageName: item.name,
         version: item.version,
+        workspace: item.workspace,
         evidence: "install: unknown install script from lockfile metadata",
         severity: "warning",
         attributableToCurrentOperation: false
@@ -354,6 +357,7 @@ function buildScoringReasons(
     ...(accuracyDegraded
       ? [reason(ScoringReasonIds.previewAccuracyDegraded, 30, "Requested preview accuracy could not be fully satisfied.")]
       : []),
+    ...limitations.flatMap((limitation) => specificReasonForLimitation(limitation)),
     ...registryChanges.map((change) =>
       reason(ScoringReasonIds.registryChanged, 30, `${change.packageName} ${change.from} -> ${change.to}`)
     ),
@@ -379,6 +383,26 @@ function lifecycleReasonId(source: LifecycleScriptChange["source"]): string {
   }
 
   return ScoringReasonIds.previewLifecycleLockfile;
+}
+
+function specificReasonForLimitation(limitation: string): readonly RiskReason[] {
+  if (limitation.includes("Registry metadata unavailable")) {
+    return [reason(ScoringReasonIds.previewRegistryMetadataUnavailable, 20, limitation)];
+  }
+
+  if (limitation.includes("Tarball integrity mismatch")) {
+    return [reason(ScoringReasonIds.previewTarballIntegrityMismatch, 60, limitation)];
+  }
+
+  if (limitation.includes("Tarball integrity missing")) {
+    return [reason(ScoringReasonIds.previewTarballIntegrityMissing, 20, limitation)];
+  }
+
+  if (limitation.includes("Tarball unavailable")) {
+    return [reason(ScoringReasonIds.previewTarballUnavailable, 30, limitation)];
+  }
+
+  return [];
 }
 
 function lockfileName(packageManager: PackageManagerName): string {

@@ -45,6 +45,7 @@ export interface PreviewObservation {
   readonly kind: PreviewObservationKind;
   readonly packageName: string;
   readonly version?: string;
+  readonly workspace?: string;
   readonly evidence: string;
   readonly severity: PreviewObservationSeverity;
   readonly attributableToCurrentOperation: false;
