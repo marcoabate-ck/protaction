@@ -269,3 +269,68 @@ Done when:
 - [x] baseline observations do not populate `decisionRequired`
 - [x] guard/shim is not blocked only because of baseline lifecycle scripts
 - [x] tests cover baseline lifecycle scripts, baseline non-default registries, risk scoring, policy, JSON output, and guard behavior
+
+## M12: Package Manager Lockfile Boundaries
+
+Status: planned.
+
+Finding:
+
+- pnpm and Yarn preview check for `pnpm-lock.yaml` / `yarn.lock`, but the shared static preview currently reads dependency state through the npm package-lock reader.
+- pnpm and Yarn projects can therefore produce misleading dependency deltas, graph counts, baseline observations, scoring, and policy decisions.
+- A pnpm/yarn project with no `package-lock.json` can classify existing manifest dependencies as new.
+- A pnpm/yarn project with a stale or unrelated `package-lock.json` can accidentally use npm lockfile state as if it were authoritative.
+
+Affected areas:
+
+- `src/preview/static-preview.ts`
+- `src/preview/pnpm-preview.ts`
+- `src/preview/yarn-preview.ts`
+- `src/preview/types.ts`
+- `src/package-managers/npm/manifest.ts`
+- future package-manager snapshot reader/normalizer module
+- `tests/pnpm-yarn.spec.ts`
+- guard tests covering fail-closed preview behavior
+
+Implementation direction:
+
+- Introduce a package-manager-aware project snapshot layer.
+- npm may continue to read `package-lock.json`.
+- pnpm and Yarn must not read or trust `package-lock.json`.
+- Until real pnpm/yarn lockfile parsers exist, mark their lockfile snapshot as unsupported/unreliable even when `pnpm-lock.yaml` or `yarn.lock` exists.
+- Use only explicit package specs from the command as operation-level new direct dependencies for pnpm/yarn.
+- Do not classify all manifest dependencies as new when pnpm/yarn lockfile parsing is unsupported.
+- Do not produce registry changes, lifecycle deltas, baseline observations, or graph counts from a foreign npm lockfile for pnpm/yarn.
+- Add clear limitations explaining that full pnpm/yarn lockfile parsing is not available yet.
+- Preserve npm behavior as a regression baseline.
+
+Expected CLI behavior:
+
+- `protaction preview pnpm install` in a project with `pnpm-lock.yaml` but no `package-lock.json` does not mark all manifest dependencies as new.
+- `protaction preview pnpm add react` marks only `react` as the explicit new direct dependency.
+- `protaction preview pnpm ...` ignores any stale or unrelated `package-lock.json`.
+- `protaction preview yarn ...` follows the same conservative behavior.
+- Dependency graph output for unsupported pnpm/yarn lockfile parsing must not pretend to be fully reconstructed.
+- CI/guard fail closed when preview reliability is insufficient and `preview.failClosed` is enabled.
+- Human local preview can complete, but must clearly show the limitation and required action when policy requires review.
+
+Policy and scoring direction:
+
+- Add explicit risk reasons for unsupported/unreliable preview state instead of reusing `local.first_time_seen` for manifest dependencies.
+- Suggested reason ids:
+  - `preview.lockfile.unsupported`
+  - `preview.delta.unreliable`
+- `newDependencies` and `newDirectDependencies` passed to policy must include only command-explicit package specs when pnpm/yarn lockfile parsing is unsupported.
+- Unsupported pnpm/yarn lockfile preview should become a hard block in CI/guard non-interactive paths when `preview.failClosed` is enabled.
+
+Done when:
+
+- [ ] static preview reads a package-manager-aware snapshot
+- [ ] pnpm/yarn preview never reads `package-lock.json`
+- [ ] pnpm/yarn install without explicit package specs does not mark all manifest dependencies as new
+- [ ] pnpm/yarn add marks only explicit package specs as new direct dependencies
+- [ ] pnpm/yarn preview reports unsupported lockfile reconstruction as a stable limitation
+- [ ] unsupported pnpm/yarn lockfile preview contributes explicit unreliable-preview risk reasons
+- [ ] unsupported pnpm/yarn lockfile preview fails closed in CI/guard when configured
+- [ ] npm preview continues using `package-lock.json`
+- [ ] tests cover pnpm without package-lock, pnpm with stale package-lock, yarn without package-lock, explicit add commands, CI fail-closed, guard fail-closed, and npm regression
