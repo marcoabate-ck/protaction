@@ -2,91 +2,108 @@
 
 ## M0: Repository Bootstrap
 
+Status: completed on 2026-05-18.
+
 Done when:
 
-- `package.json` exists
-- TypeScript strict build works
-- Vitest works
-- CLI entrypoint prints help
-- `npm test`, `npm run build`, `npm run lint`, `npm run typecheck` exist
+- [x] `package.json` exists
+- [x] TypeScript strict build works
+- [x] Vitest works
+- [x] CLI entrypoint prints help
+- [x] `pnpm test`, `pnpm run build`, `pnpm run lint`, `pnpm run typecheck` exist
 
 ## M1: Config And Init
 
+Status: completed on 2026-05-18.
+
 Done when:
 
-- config defaults exist
-- JSON/YAML loading works
-- TS/JS loading is explicit
-- project/user precedence works
-- `protaction init` wizard works
-- `protaction init --yes` creates conservative default config
+- [x] config defaults exist
+- [x] JSON/YAML loading works
+- [x] TS/JS loading is explicit
+- [x] project/user precedence works
+- [x] `protaction init` wizard works
+- [x] `protaction init --yes` creates conservative default config
 
 ## M2: Doctor
 
+Status: not started.
+
 Done when:
 
-- package managers are detected
-- real binary paths are resolved
-- shim status is reported
-- config and policy are summarized
-- Corepack, nvm, mise, asdf, Volta are detected when present
-- JSON output is available
+- [ ] package managers are detected
+- [ ] real binary paths are resolved
+- [ ] shim status is reported
+- [ ] config and policy are summarized
+- [ ] Corepack, nvm, mise, asdf, Volta are detected when present
+- [ ] JSON output is available
 
 ## M3: Policy And Scoring
 
+Status: not started.
+
 Done when:
 
-- `monitor`, `warn`, `strict` are implemented
-- CI pass/fail behavior is implemented
-- risk score and reason ids are deterministic
-- agent policies work
-- unknown AI agents use `agents.default`
+- [ ] `monitor`, `warn`, `strict` are implemented
+- [ ] CI pass/fail behavior is implemented
+- [ ] risk score and reason ids are deterministic
+- [ ] agent policies work
+- [ ] unknown AI agents use `agents.default`
 
 ## M4: npm Preview
 
+Status: not started.
+
 Done when:
 
-- `protaction preview npm install` builds a preview plan
-- dependency categories render correctly
-- lifecycle script deltas render correctly
-- registry changes and graph growth are represented
-- policy and scoring affect decision
+- [ ] `protaction preview npm install` builds a preview plan
+- [ ] dependency categories render correctly
+- [ ] lifecycle script deltas render correctly
+- [ ] registry changes and graph growth are represented
+- [ ] policy and scoring affect decision
 
 ## M5: Detect
 
+Status: not started.
+
 Done when:
 
-- `protaction detect` scans without executing code
-- initial deterministic rules emit normalized findings
-- output supports human and JSON modes
-- scanner includes/excludes are honored
+- [ ] `protaction detect` scans without executing code
+- [ ] initial deterministic rules emit normalized findings
+- [ ] output supports human and JSON modes
+- [ ] scanner includes/excludes are honored
 
 ## M6: Shim
 
+Status: not started.
+
 Done when:
 
-- npm shim can be installed, diagnosed, and removed
-- anti-recursion works
-- shim delegates through guard runtime
-- doctor reports shim state accurately
+- [ ] npm shim can be installed, diagnosed, and removed
+- [ ] anti-recursion works
+- [ ] shim delegates through guard runtime
+- [ ] doctor reports shim state accurately
 
 ## M7: pnpm And Yarn
 
+Status: not started.
+
 Done when:
 
-- pnpm and yarn adapters classify commands
-- preview supports install/add/update basics
-- shims can be installed/removed/diagnosed
-- Corepack interactions are documented and tested where feasible
+- [ ] pnpm and yarn adapters classify commands
+- [ ] preview supports install/add/update basics
+- [ ] shims can be installed/removed/diagnosed
+- [ ] Corepack interactions are documented and tested where feasible
 
 ## M8: Production Candidate
 
+Status: not started.
+
 Done when:
 
-- all tests pass
-- build passes
-- lint/typecheck pass
-- README describes install and usage
-- package metadata is publish-ready
-- production checklist is complete
-
+- [ ] all tests pass
+- [ ] build passes
+- [ ] lint/typecheck pass
+- [ ] README describes install and usage
+- [ ] package metadata is publish-ready
+- [ ] production checklist is complete

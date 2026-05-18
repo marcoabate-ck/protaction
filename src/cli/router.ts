@@ -1,4 +1,6 @@
 import { ExitCodes, type ExitCode } from "../shared/exit-codes.js";
+import { runInitCommand } from "../commands/init/init.js";
+import { createProcessCliContext, type CliContext } from "./context.js";
 import { findCommandHelp, renderCommandHelp, renderRootHelp } from "./help.js";
 
 export interface CliResult {
@@ -7,7 +9,10 @@ export interface CliResult {
   readonly stderr: string;
 }
 
-export function runCli(argv: readonly string[]): CliResult {
+export async function runCli(
+  argv: readonly string[],
+  context: CliContext = createProcessCliContext()
+): Promise<CliResult> {
   const [commandName, ...commandArgs] = argv;
 
   if (commandName === undefined || isHelpFlag(commandName)) {
@@ -25,6 +30,10 @@ export function runCli(argv: readonly string[]): CliResult {
 
   if (commandArgs.some(isHelpFlag)) {
     return ok(renderCommandHelp(commandHelp));
+  }
+
+  if (commandName === "init") {
+    return runInitCommand(commandArgs, context);
   }
 
   return ok(renderMilestonePlaceholder(commandHelp.name));
