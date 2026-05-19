@@ -24,7 +24,7 @@ describe("runtime decision resolution", () => {
 
   it("lets an interactive human approve a review once", async () => {
     const decision = await resolveRuntimeDecision(reviewPlan(), {
-      prompt: async () => "yes"
+      prompt: async () => "2"
     }, {
       interactive: true
     });
@@ -34,6 +34,20 @@ describe("runtime decision resolution", () => {
     expect(decision.requiredAction).toBe("human-review");
     expect(decision.auditEvent.runtimeAction).toBe("allow-once");
     expect(decision.auditEvent.reasonIds).toContain("policy.mode.warn.threshold");
+  });
+
+  it("lets an interactive human approve selected lifecycle scripts once", async () => {
+    const answers = ["3", "1"];
+    const decision = await resolveRuntimeDecision(reviewPlan(), {
+      prompt: async () => answers.shift() ?? ""
+    }, {
+      interactive: true
+    });
+
+    expect(decision.action).toBe("allow-selected-scripts-once");
+    expect(decision.allowedLifecycleScripts).toEqual(["scripted@1.0.0 postinstall"]);
+    expect(decision.source).toBe("human-prompt");
+    expect(decision.requiredAction).toBe("human-review");
   });
 
   it("blocks review decisions in non-interactive mode", async () => {
@@ -108,7 +122,16 @@ function createPlan(decision: "allow" | "review" | "block"): PreviewPlan {
     scriptsAdded: [],
     scriptsRemoved: [],
     scriptsUpdated: [],
-    decisionRequired: [],
+    decisionRequired: [{
+      packageName: "scripted",
+      version: "1.0.0",
+      script: "postinstall",
+      command: "node install.js",
+      status: "needs review",
+      source: "lockfile",
+      accuracy: "basic"
+    }],
+    executableLifecycleScripts: [],
     risk: {
       rawScore: decision === "allow" ? 0 : 25,
       displayScore: decision === "allow" ? 0 : 25,

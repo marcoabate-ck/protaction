@@ -73,6 +73,24 @@ describe("detect", () => {
     expect(result.stdout).toContain("js.network.exfiltration-signal");
   });
 
+  it("warns but still runs when explicit detect is disabled in config", async () => {
+    const cwd = createDetectFixture();
+    writeFileSync(join(cwd, "protaction.config.json"), JSON.stringify({
+      detect: {
+        enabled: false
+      }
+    }));
+
+    const result = await runCli(["detect"], {
+      cwd,
+      isInteractive: false
+    });
+
+    expect(result.exitCode).toBe(ExitCodes.failure);
+    expect(result.stderr).toContain("detect is disabled by config; running because the command was requested explicitly.");
+    expect(result.stdout).toContain("js.dynamic-execution.eval");
+  });
+
   it("reports multiple bounded matches for the same rule in one file", () => {
     const cwd = mkdtempSync(join(tmpdir(), "protaction-detect-multi-"));
     writeFileSync(join(cwd, "index.js"), "eval('one')\neval('two')\n");

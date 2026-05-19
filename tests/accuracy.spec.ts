@@ -423,6 +423,56 @@ describe("preview accuracy levels", () => {
     expect(plan.risk.reasons.map((reason) => reason.id)).toContain("registry.non_default.new");
   });
 
+  it("does not fall back to npmjs when trusted registries are explicitly empty", async () => {
+    const cwd = createNpmFixture({
+      accuracy: "intermediate",
+      trustedRegistries: [],
+      version: "1.0.11"
+    });
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({}));
+
+    const plan = await buildNpmPreviewPlan({
+      cwd,
+      commandArgs: ["install", "unresolved@1.0.11"],
+      actor: { kind: "human" },
+      interactive: true
+    });
+
+    expect(fetch).not.toHaveBeenCalledWith("https://registry.npmjs.org/unresolved/1.0.11", expect.anything());
+    expect(plan.risk.reasons.map((reason) => reason.id)).toContain("preview.registry.untrusted");
+  });
+
+  it("applies package freshness scoring from registry metadata", async () => {
+    const cwd = createNpmFixture({ accuracy: "intermediate", version: "1.0.12" });
+    writeFileSync(join(cwd, "protaction.config.json"), JSON.stringify({
+      preview: {
+        accuracy: "intermediate",
+        blockIfPublishedWithin: "1h",
+        warnIfPublishedWithin: "24h"
+      }
+    }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({
+      name: "scripted",
+      version: "1.0.12",
+      time: {
+        "1.0.12": new Date(Date.now() - 30 * 60 * 1000).toISOString()
+      },
+      dist: {
+        tarball: "https://registry.npmjs.org/scripted/-/scripted-1.0.12.tgz"
+      }
+    }));
+
+    const plan = await buildNpmPreviewPlan({
+      cwd,
+      commandArgs: ["install", "scripted@1.0.12"],
+      actor: { kind: "human" },
+      interactive: true
+    });
+
+    expect(plan.risk.reasons.map((reason) => reason.id)).toContain("pkg.freshness.published_less_than_1h");
+    expect(plan.policy.decision).toBe("block");
+  });
+
   it("caches registry metadata across previews", async () => {
     const cwd = createNpmFixture({ accuracy: "intermediate", version: "1.0.4" });
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({

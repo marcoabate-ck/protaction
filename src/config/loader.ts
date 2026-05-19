@@ -53,7 +53,7 @@ export async function loadConfig(options: LoadConfigOptions): Promise<LoadedConf
     if (loaded.config === undefined) {
       skippedExecutableSources.push(loaded.source);
     } else {
-      config = mergeConfig(config, loaded.config);
+      config = mergeConfig(config, stripProjectOnlyUnsafeConfig(loaded.config));
     }
   }
 
@@ -129,9 +129,27 @@ async function readConfigSource(source: ConfigSource): Promise<PartialProtaction
     return validatePartialConfig(parse(readFileSync(source.path, "utf8")), source.path);
   }
 
+  if (source.format === "ts") {
+    throw new Error("TypeScript config loading is not supported by this runtime. Use JSON, YAML, or JavaScript config, or add a future explicit TypeScript loader.");
+  }
+
   const module = await import(pathToFileURL(source.path).href);
   const config = getExecutableConfigDefault(module);
   return validatePartialConfig(config, source.path);
+}
+
+function stripProjectOnlyUnsafeConfig(config: PartialProtactionConfig): PartialProtactionConfig {
+  if (config.audit?.path === undefined) {
+    return config;
+  }
+
+  return {
+    ...config,
+    audit: {
+      ...config.audit,
+      path: undefined
+    }
+  };
 }
 
 function getExecutableConfigDefault(module: unknown): unknown {

@@ -203,7 +203,7 @@ Supported project config files:
 - `protaction.config.js`
 - `protaction.config.ts`
 
-JSON and YAML are data-only. JS and TS configs are executable code and are loaded only when explicitly allowed by the relevant command.
+JSON and YAML are data-only. JS config is executable code and is loaded only when explicitly allowed by the relevant command. TypeScript config files are discovered but are not imported directly by the current runtime; use JSON, YAML, or JS until an explicit TypeScript loader is added.
 
 ## CI And Automation
 

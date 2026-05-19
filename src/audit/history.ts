@@ -129,6 +129,7 @@ function previewEvent(plan: PreviewPlan): AuditSummaryEvent {
       newTransitiveDependencies: plan.newTransitiveDependencies.length,
       registryChanges: plan.registryChanges.length,
       scriptsAdded: plan.scriptsAdded.length,
+      executableLifecycleScripts: plan.executableLifecycleScripts.length,
       baselineObservations: plan.baselineObservations.length,
       limitations: plan.limitations.length
     },

@@ -85,6 +85,34 @@ describe("shim", () => {
     expect(removed.stdout).toContain("npm shim removed");
   });
 
+  it("installs and removes all selected shims through the CLI", async () => {
+    const fixture = createShimFixture();
+    writeFileSync(join(fixture.bin, "pnpm"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    writeFileSync(join(fixture.bin, "yarn"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+
+    const installed = await runCli(["shim", "--all"], {
+      cwd: fixture.cwd,
+      homeDir: fixture.home,
+      env: { PATH: fixture.path },
+      isInteractive: false
+    });
+    const removed = await runCli(["shim", "remove", "--all"], {
+      cwd: fixture.cwd,
+      homeDir: fixture.home,
+      env: { PATH: fixture.path },
+      isInteractive: false
+    });
+
+    expect(installed.exitCode).toBe(ExitCodes.success);
+    expect(installed.stdout).toContain("npm shim installed");
+    expect(installed.stdout).toContain("pnpm shim installed");
+    expect(installed.stdout).toContain("yarn shim installed");
+    expect(removed.exitCode).toBe(ExitCodes.success);
+    expect(removed.stdout).toContain("npm shim removed");
+    expect(removed.stdout).toContain("pnpm shim removed");
+    expect(removed.stdout).toContain("yarn shim removed");
+  });
+
   it("guard blocks before real npm execution when policy requires review", async () => {
     const fixture = createShimFixture();
     writeFileSync(
@@ -147,7 +175,7 @@ describe("shim", () => {
     expect(result.stderr).toContain("Blocked by Protaction policy");
   });
 
-  it("guard does not block monitor mode only because of baseline lockfile scripts", async () => {
+  it("guard blocks baseline lockfile scripts before real npm execution", async () => {
     const fixture = createShimFixture();
     const marker = join(fixture.cwd, "ran");
     writeFileSync(join(fixture.cwd, "package.json"), JSON.stringify({ dependencies: { scripted: "^2.0.0" } }));
@@ -171,10 +199,73 @@ describe("shim", () => {
         }
       })
     );
-    writeFileSync(join(fixture.cwd, "protaction.config.json"), JSON.stringify({ mode: "monitor" }));
     writeFileSync(join(fixture.bin, "npm"), `#!/bin/sh\necho ran > "${marker}"\nexit 0\n`, { mode: 0o755 });
 
     const result = await runCli(["guard", "npm", "install"], {
+      cwd: fixture.cwd,
+      homeDir: fixture.home,
+      env: { PATH: fixture.path },
+      isInteractive: false
+    });
+
+    expect(result.exitCode).toBe(ExitCodes.failure);
+    expect(result.stdout).toContain("Executable lifecycle scripts:");
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("guard runs detect before configured package scripts", async () => {
+    const fixture = createShimFixture();
+    const marker = join(fixture.cwd, "ran");
+    writeFileSync(join(fixture.cwd, "package.json"), JSON.stringify({
+      scripts: {
+        dev: "node server.js"
+      }
+    }));
+    writeFileSync(join(fixture.cwd, "vite.config.js"), "eval('bad')\n");
+    writeFileSync(join(fixture.cwd, "protaction.config.json"), JSON.stringify({
+      packageManagers: {
+        npm: {
+          detectBeforeScripts: ["dev"]
+        }
+      }
+    }));
+    writeFileSync(join(fixture.bin, "npm"), `#!/bin/sh\necho ran > "${marker}"\nexit 0\n`, { mode: 0o755 });
+
+    const result = await runCli(["guard", "npm", "run", "dev"], {
+      cwd: fixture.cwd,
+      homeDir: fixture.home,
+      env: { PATH: fixture.path },
+      isInteractive: false
+    });
+
+    expect(result.exitCode).toBe(ExitCodes.failure);
+    expect(result.stdout).toContain("Protaction detect");
+    expect(result.stderr).toContain("Blocked by Protaction policy");
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("guard skips automatic detect when detect is disabled", async () => {
+    const fixture = createShimFixture();
+    const marker = join(fixture.cwd, "ran");
+    writeFileSync(join(fixture.cwd, "package.json"), JSON.stringify({
+      scripts: {
+        dev: "node server.js"
+      }
+    }));
+    writeFileSync(join(fixture.cwd, "vite.config.js"), "eval('bad')\n");
+    writeFileSync(join(fixture.cwd, "protaction.config.json"), JSON.stringify({
+      detect: {
+        enabled: false
+      },
+      packageManagers: {
+        npm: {
+          detectBeforeScripts: ["dev"]
+        }
+      }
+    }));
+    writeFileSync(join(fixture.bin, "npm"), `#!/bin/sh\necho ran > "${marker}"\nexit 0\n`, { mode: 0o755 });
+
+    const result = await runCli(["guard", "npm", "run", "dev"], {
       cwd: fixture.cwd,
       homeDir: fixture.home,
       env: { PATH: fixture.path },

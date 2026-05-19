@@ -18,7 +18,7 @@ CLI command
   -> policy evaluation
   -> output rendering
   -> user or CI decision
-  -> optional controlled execution
+  -> optional controlled execution by the shim guard runtime
 ```
 
 ## Init Flow
@@ -326,6 +326,8 @@ A Protaction-managed executable that stands in front of a package manager binary
 ### Guard Runtime
 
 The runtime path used by shims to classify intercepted commands, apply configuration and policy, run preview or detect, and execute the real package manager when allowed.
+
+This is an internal command surface for generated shims. `protaction preview` remains non-executing; only the guard runtime crosses the execution boundary after policy and runtime decisions allow it.
 
 ## Design Rules
 

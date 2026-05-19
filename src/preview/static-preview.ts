@@ -87,6 +87,14 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
     loadedConfig.config.preview.accuracy,
     loadedConfig.config
   );
+  const executableLifecycleScripts = options.classification.kind === "install" || options.classification.kind === "update"
+    ? detectExecutableLifecycleScripts(inspectedSnapshotPackages, loadedConfig.config.preview.accuracy, loadedConfig.config)
+      .filter((script) => script.status !== "allowed by policy")
+    : [];
+  const freshnessBlocks = detectFreshnessBlocks(
+    [...inspectedSnapshotPackages.filter((item) => requestedDependencies.some((dependency) => dependency.name === item.name)), ...inspectedExplicitPackages],
+    loadedConfig.config
+  );
   limitations.push(...buildLimitations(
     options.packageManager,
     options.classification.packageSpecs.length,
@@ -102,7 +110,10 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
     finalLimitations,
     snapshot.lockfileReliability,
     accuracyDegraded,
-    newNonDefaultRegistryPackages
+    newNonDefaultRegistryPackages,
+    executableLifecycleScripts,
+    [...inspectedSnapshotPackages, ...inspectedExplicitPackages],
+    loadedConfig.config
   );
   const risk = scoreRisk({
     thresholds: loadedConfig.config.risk.thresholds,
@@ -115,6 +126,8 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
     accuracy: loadedConfig.config.preview.accuracy,
     accuracyDegraded,
     blockedLifecycleScripts: scriptsAdded.filter((script) => script.status === "blocked by policy"),
+    executableLifecycleScripts,
+    freshnessBlocks,
     failClosed: loadedConfig.config.preview.failClosed,
     ci: options.ci,
     interactive: options.interactive
@@ -129,13 +142,14 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
       newDependencies: newDirectDependencies.map((dependency) => dependency.name),
       newDirectDependencies: newDirectDependencies.map((dependency) => dependency.name),
       lifecycleScriptsNeedingReview: scriptsAdded
+        .concat(executableLifecycleScripts)
         .filter((script) => script.status !== "allowed by policy")
         .map((script) => `${script.packageName} ${script.script}`),
       hardBlocks
     }
   });
 
-	  return {
+  return {
     command: [options.packageManager, ...options.commandArgs],
     actor: options.actor,
     mode: policy.mode,
@@ -156,22 +170,25 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
         : false
     },
     scriptsAdded,
+    executableLifecycleScripts,
     scriptsRemoved: [],
     scriptsUpdated: [],
-    decisionRequired: scriptsAdded.filter((script) => script.status === "unconfigured" || script.status === "needs review" || script.status === "blocked by policy"),
+    decisionRequired: scriptsAdded
+      .concat(executableLifecycleScripts)
+      .filter((script) => script.status === "unconfigured" || script.status === "needs review" || script.status === "blocked by policy"),
     risk,
     policy,
     requiredAction: requiredActionForPolicyDecision(policy.decision),
-	    baselineObservations,
-	    limitations: finalLimitations,
-	    inspection: buildInspectionSummary({
-	      accuracy: loadedConfig.config.preview.accuracy,
-	      accuracyDegraded,
-	      trustedRegistries: loadedConfig.config.preview.trustedRegistries,
-	      limitations: finalLimitations
-	    })
-	  };
-	}
+    baselineObservations,
+    limitations: finalLimitations,
+    inspection: buildInspectionSummary({
+      accuracy: loadedConfig.config.preview.accuracy,
+      accuracyDegraded,
+      trustedRegistries: loadedConfig.config.preview.trustedRegistries,
+      limitations: finalLimitations
+    })
+  };
+}
 
 function buildInspectionSummary(options: {
   readonly accuracy: "basic" | "intermediate" | "advanced";
@@ -215,6 +232,8 @@ interface BuildHardBlocksOptions {
   readonly accuracy: string;
   readonly accuracyDegraded: boolean;
   readonly blockedLifecycleScripts: readonly LifecycleScriptChange[];
+  readonly executableLifecycleScripts: readonly LifecycleScriptChange[];
+  readonly freshnessBlocks: readonly string[];
   readonly failClosed: boolean;
   readonly ci?: boolean;
   readonly interactive?: boolean;
@@ -238,6 +257,12 @@ function buildHardBlocks(options: BuildHardBlocksOptions): readonly string[] {
   for (const script of options.blockedLifecycleScripts) {
     hardBlocks.push(`${script.packageName}@${script.version} ${script.script} is blocked by lifecycle script policy.`);
   }
+
+  for (const script of options.executableLifecycleScripts.filter((item) => item.status === "blocked by policy")) {
+    hardBlocks.push(`${script.packageName}@${script.version} ${script.script} may execute from the current lockfile and requires review.`);
+  }
+
+  hardBlocks.push(...options.freshnessBlocks);
 
   return hardBlocks;
 }
@@ -416,6 +441,28 @@ function detectLifecycleScriptChanges(
   );
 }
 
+function detectExecutableLifecycleScripts(
+  packages: readonly NormalizedPackage[],
+  accuracy: "basic" | "intermediate" | "advanced",
+  config: ProtactionConfig
+): readonly LifecycleScriptChange[] {
+  return packages.flatMap((item) =>
+    Object.entries(item.scripts ?? {}).map(([script, command]) => ({
+      packageName: item.name,
+      version: item.version,
+      script,
+      command,
+      status: config.scripts.block.some((policy) => blockPolicyMatches(policy, command))
+        ? "blocked by policy" as const
+        : config.scripts.allow.some((policy) => allowPolicyMatches(policy, item, script, command))
+          ? "allowed by policy" as const
+          : "needs review" as const,
+      source: item.source,
+      accuracy
+    }))
+  );
+}
+
 function lifecycleScriptStatus(
   item: NormalizedPackage,
   script: string,
@@ -506,7 +553,10 @@ function buildScoringReasons(
   limitations: readonly string[],
   lockfileReliability: LockfileReliability,
   accuracyDegraded: boolean,
-  newNonDefaultRegistryPackages: readonly DependencyAddition[]
+  newNonDefaultRegistryPackages: readonly DependencyAddition[],
+  executableLifecycleScripts: readonly LifecycleScriptChange[],
+  inspectedPackages: readonly NormalizedPackage[],
+  config: ProtactionConfig
 ): readonly RiskReason[] {
   return [
     ...newDirectDependencies.map((dependency) =>
@@ -528,16 +578,83 @@ function buildScoringReasons(
     ...newNonDefaultRegistryPackages.map((dependency) =>
       reason(ScoringReasonIds.nonDefaultRegistryNew, 25, `${dependency.name}@${dependency.version}`)
     ),
-    ...scriptsAdded.map((script) =>
+    ...freshnessReasons(inspectedPackages, config),
+    ...scriptsAdded.concat(executableLifecycleScripts).map((script) =>
       reason(lifecycleReasonId(script.source), 25, `${script.packageName}@${script.version} ${script.script}`)
     ),
-    ...scriptsAdded
+    ...scriptsAdded.concat(executableLifecycleScripts)
       .filter((script) => script.status === "unconfigured" || script.status === "needs review" || script.status === "blocked by policy")
       .map((script) => reason(ScoringReasonIds.lifecycleScriptUnconfigured, 15, `${script.packageName}@${script.version} ${script.script}`)),
     ...limitations
       .filter(isActionableLimitation)
       .map((limitation) => reason(ScoringReasonIds.metadataUnavailable, 20, limitation))
   ];
+}
+
+function freshnessReasons(packages: readonly NormalizedPackage[], config: ProtactionConfig): readonly RiskReason[] {
+  const now = Date.now();
+  const blockMs = parseDurationMs(config.preview.blockIfPublishedWithin);
+  const warnMs = parseDurationMs(config.preview.warnIfPublishedWithin);
+  const reasons: RiskReason[] = [];
+
+  for (const item of packages) {
+    if (item.publishedAt === undefined) {
+      continue;
+    }
+
+    const publishedAt = Date.parse(item.publishedAt);
+    if (Number.isNaN(publishedAt)) {
+      continue;
+    }
+
+    const ageMs = now - publishedAt;
+    if (blockMs > 0 && ageMs >= 0 && ageMs < blockMs) {
+      reasons.push(reason(ScoringReasonIds.packagePublishedLessThanOneHour, 40, `${item.name}@${item.version} published ${item.publishedAt}`));
+    } else if (warnMs > 0 && ageMs >= 0 && ageMs < warnMs) {
+      reasons.push(reason(ScoringReasonIds.packagePublishedLessThanTwentyFourHours, 30, `${item.name}@${item.version} published ${item.publishedAt}`));
+    }
+  }
+
+  return reasons;
+}
+
+function detectFreshnessBlocks(packages: readonly NormalizedPackage[], config: ProtactionConfig): readonly string[] {
+  const blockMs = parseDurationMs(config.preview.blockIfPublishedWithin);
+  if (blockMs <= 0) {
+    return [];
+  }
+
+  const now = Date.now();
+  return packages.flatMap((item) => {
+    if (item.publishedAt === undefined) {
+      return [];
+    }
+
+    const publishedAt = Date.parse(item.publishedAt);
+    if (Number.isNaN(publishedAt)) {
+      return [];
+    }
+
+    const ageMs = now - publishedAt;
+    return ageMs >= 0 && ageMs < blockMs
+      ? [`${item.name}@${item.version} was published within preview.blockIfPublishedWithin (${config.preview.blockIfPublishedWithin}).`]
+      : [];
+  });
+}
+
+function parseDurationMs(value: string): number {
+  const match = /^(\d+)(ms|s|m|h|d)$/u.exec(value.trim());
+  if (match === null) {
+    return 0;
+  }
+
+  const amount = Number.parseInt(match[1] ?? "0", 10);
+  const unit = match[2];
+  if (unit === "ms") return amount;
+  if (unit === "s") return amount * 1000;
+  if (unit === "m") return amount * 60 * 1000;
+  if (unit === "h") return amount * 60 * 60 * 1000;
+  return amount * 24 * 60 * 60 * 1000;
 }
 
 function lifecycleReasonId(source: LifecycleScriptChange["source"]): string {

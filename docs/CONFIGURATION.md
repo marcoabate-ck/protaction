@@ -30,7 +30,7 @@ User-level configuration should support equivalent files under a platform-approp
 ~/.config/protaction/config.yml
 ```
 
-TypeScript is the preferred authoring format for ergonomics and typed editor support. JSON and YAML remain important for environments that require non-executable configuration.
+TypeScript is useful as an authoring format for ergonomics and typed editor support, but the current CLI runtime does not import `.ts` config files directly. Use JSON, YAML, or JavaScript config at runtime until an explicit TypeScript loader is introduced.
 
 ## Security Posture
 
@@ -41,7 +41,8 @@ TypeScript and JavaScript configuration files are executable code. Protaction mu
 Rules for implementation:
 
 - never load project TS/JS configuration while running `detect` unless the user explicitly allows executable config loading
-- never load project TS/JS configuration while running `preview` unless the user passes `--allow-executable-config`
+- never load project JS configuration while running `preview` unless the user passes `--allow-executable-config`
+- report a clear unsupported-runtime error for TypeScript config loading until a dedicated loader exists
 - prefer data-only parsing when possible
 - make executable config loading visible in output
 - support a non-executable JSON fallback for high-security and CI environments

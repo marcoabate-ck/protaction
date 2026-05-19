@@ -37,6 +37,9 @@ export function renderPreviewHuman(plan: PreviewPlan): string {
     "Scripts added:",
     ...renderScripts(plan.scriptsAdded, "+"),
     "",
+    "Executable lifecycle scripts:",
+    ...renderScripts(plan.executableLifecycleScripts, "!"),
+    "",
     "Scripts removed:",
     ...renderScripts(plan.scriptsRemoved, "-"),
     "",
@@ -58,6 +61,9 @@ export function renderPreviewHuman(plan: PreviewPlan): string {
     "Policy decision:",
     `! ${plan.policy.decision}`,
     `! required action: ${plan.requiredAction}`,
+    "",
+    "Suggested policy snippets:",
+    ...renderSuggestedPolicySnippets(plan),
     "",
     "Limitations:",
     ...renderList(plan.limitations, "! "),
@@ -157,6 +163,17 @@ function renderAgentPolicy(plan: PreviewPlan): readonly string[] {
     .map((reason) => `! ${plan.policy.agentPolicyName} ${reason.message}`);
 
   return reasons.length === 0 ? ["  none"] : reasons;
+}
+
+function renderSuggestedPolicySnippets(plan: PreviewPlan): readonly string[] {
+  const scripts = plan.decisionRequired.filter((item) => item.status !== "allowed by policy");
+  if (scripts.length === 0) {
+    return ["  none"];
+  }
+
+  return scripts.map((item) =>
+    `  scripts.allow: { package: "${item.packageName}", version: "${item.version}", script: "${item.script}", reason: "reviewed" }`
+  );
 }
 
 function renderList(items: readonly string[], prefix: string): readonly string[] {

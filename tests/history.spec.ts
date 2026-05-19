@@ -108,6 +108,31 @@ describe("analysis history", () => {
     expect(contents).not.toContain("2000-01-01T00:00:00.000Z");
     expect(contents).toContain("\"kind\":\"preview\"");
   });
+
+  it("ignores project configured audit paths when recording and clearing history", async () => {
+    const fixture = createHistoryFixture();
+    const victim = join(fixture.root, "victim.ndjson");
+    writeFileSync(victim, "keep me\n");
+    writeFileSync(join(fixture.cwd, "protaction.config.json"), JSON.stringify({
+      audit: {
+        path: victim
+      }
+    }));
+
+    await runCli(["preview", "npm", "install"], {
+      cwd: fixture.cwd,
+      homeDir: fixture.home,
+      isInteractive: false
+    });
+    await runCli(["history", "clear"], {
+      cwd: fixture.cwd,
+      homeDir: fixture.home,
+      isInteractive: false
+    });
+
+    expect(readFileSync(victim, "utf8")).toBe("keep me\n");
+    expect(existsSync(fixture.historyPath)).toBe(false);
+  });
 });
 
 function createHistoryFixture(): { readonly root: string; readonly cwd: string; readonly home: string; readonly historyPath: string } {

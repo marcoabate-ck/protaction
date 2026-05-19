@@ -64,6 +64,17 @@ describe("configuration", () => {
     expect(loaded.skippedExecutableSources).toHaveLength(0);
   });
 
+  it("fails clearly when TypeScript config loading is explicitly requested", async () => {
+    const root = createTempDir();
+    writeFileSync(join(root, "protaction.config.ts"), "export default { mode: 'strict' };\n");
+
+    await expect(loadConfig({
+      cwd: root,
+      homeDir: join(root, "home"),
+      allowExecutableConfig: true
+    })).rejects.toThrow(/TypeScript config loading is not supported/);
+  });
+
   it("serializes config as data-only YAML", () => {
     const output = serializeConfig(createDefaultConfig(), "yaml");
 

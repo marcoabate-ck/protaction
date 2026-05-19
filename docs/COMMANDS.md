@@ -28,6 +28,8 @@ Primary package manager preview command:
 protaction preview <package-manager> <command> [...args]
 ```
 
+`preview` is non-executing. It analyzes the package manager command and reports policy outcomes; actual execution after approval happens only through active package manager shims and their internal guard runtime.
+
 Examples:
 
 ```sh
@@ -190,6 +192,7 @@ Preview output should answer:
 - Did any package registry change, when a true operation delta is available?
 - Did the dependency graph grow anomalously?
 - Which scripts were added?
+- Which current lockfile lifecycle scripts may execute during install/update?
 - Which scripts were removed?
 - Which scripts were updated?
 - What risks or limitations were detected?
@@ -249,6 +252,9 @@ Lifecycle scripts should be shown separately, especially when they are new, remo
 Scripts added:
 + package-a@2.0.0 postinstall  node ./install.js       unconfigured
 
+Executable lifecycle scripts:
+! package-existing@1.0.0 postinstall  node ./install.js       needs review
+
 Scripts removed:
 - package-d@3.2.1 postinstall  removed
 
@@ -306,20 +312,19 @@ Enabling a shim should be explicit. Protaction should not silently mutate shell 
 
 For local usage, Protaction may prompt for decisions:
 
-- continue and run the command
 - block the command
-- allow selected scripts/packages
-- save a project-level policy decision, when explicitly requested
+- allow the command once
+- allow selected lifecycle scripts once
+- show policy snippets that can be saved explicitly later
 
 When unconfigured lifecycle scripts are present, local interactive mode should support a compact decision menu:
 
 ```text
-Decision:
-  a  allow all once
-  b  block all
-  s  select scripts
-  p  allow selected and save policy
-  q  quit without running npm
+Protaction requires human review before running this package manager command.
+1) Block
+2) Allow once
+3) Allow selected lifecycle scripts once
+Choose [1/2/3]:
 ```
 
 The selected-script flow should support numeric selection:

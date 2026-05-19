@@ -16,6 +16,7 @@ export interface NormalizedPackage {
   readonly integrity?: string;
   readonly scripts?: Readonly<Record<string, string>>;
   readonly hasInstallScript?: boolean;
+  readonly publishedAt?: string;
   readonly source: "lockfile" | "registry" | "tarball";
   readonly workspace?: string;
 }
@@ -331,6 +332,7 @@ function packageFromRegistryBody(body: Readonly<Record<string, unknown>>, item: 
     resolved: typeof dist.tarball === "string" ? dist.tarball : item.resolved,
     integrity: typeof dist.integrity === "string" ? dist.integrity : item.integrity,
     scripts: filterLifecycleScripts(isRecord(versionBody.scripts) ? stringifyRecord(versionBody.scripts) : undefined),
+    publishedAt: publishedAtFromRegistryBody(body, String(versionBody.version ?? item.version)),
     source: "registry",
     workspace: item.workspace
   };
@@ -445,7 +447,11 @@ async function registryForPackage(item: NormalizedPackage, options: AccuracyInsp
     return { url: originWithoutCredentials(trustedResolved.url) ?? "https://registry.npmjs.org" };
   }
 
-  const firstTrusted = trustedRegistryOrigins(options.trustedRegistries)[0] ?? "https://registry.npmjs.org";
+  const firstTrusted = trustedRegistryOrigins(options.trustedRegistries)[0];
+  if (firstTrusted === undefined) {
+    return { error: `Registry untrusted for ${item.name}@${item.version}: no trusted registry is configured.` };
+  }
+
   const trusted = await trustedUrl(firstTrusted, options);
   if (isTrustedUrlError(trusted)) {
     return { error: `Registry ${trusted.errorKind} for ${item.name}@${item.version}: ${trusted.message}` };
@@ -570,8 +576,15 @@ function mergePackageInfo(base: NormalizedPackage, update: NormalizedPackage | u
     ...update,
     scripts: update.scripts ?? base.scripts,
     resolved: update.resolved ?? base.resolved,
-    integrity: update.integrity ?? base.integrity
+    integrity: update.integrity ?? base.integrity,
+    publishedAt: update.publishedAt ?? base.publishedAt
   };
+}
+
+function publishedAtFromRegistryBody(body: Readonly<Record<string, unknown>>, version: string): string | undefined {
+  const time = isRecord(body.time) ? body.time : undefined;
+  const value = time?.[version];
+  return typeof value === "string" ? value : undefined;
 }
 
 function filterLifecycleScripts(scripts: Readonly<Record<string, string>> | undefined): Readonly<Record<string, string>> | undefined {

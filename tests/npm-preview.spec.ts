@@ -31,7 +31,18 @@ describe("npm preview", () => {
     expect(plan.newDirectDependencies.map((dependency) => dependency.name)).toContain("manifest-only");
     expect(plan.registryChanges).toEqual([]);
     expect(plan.scriptsAdded).toEqual([]);
-    expect(plan.decisionRequired).toEqual([]);
+    expect(plan.executableLifecycleScripts).toEqual([
+      {
+        accuracy: "basic",
+        command: "node install.js",
+        packageName: "scripted",
+        script: "postinstall",
+        source: "lockfile",
+        status: "needs review",
+        version: "2.0.0"
+      }
+    ]);
+    expect(plan.decisionRequired).toEqual(plan.executableLifecycleScripts);
     expect(plan.baselineObservations).toEqual([
       {
         attributableToCurrentOperation: false,
@@ -51,9 +62,10 @@ describe("npm preview", () => {
       }
     ]);
     expect(plan.risk.reasons.map((riskReason) => riskReason.id)).not.toContain("script.lifecycle.new");
+    expect(plan.risk.reasons.map((riskReason) => riskReason.id)).toContain("script.lifecycle.lockfile");
     expect(plan.risk.reasons.map((riskReason) => riskReason.id)).not.toContain("registry.changed");
     expect(plan.policy.agentPolicyName).toBe("codex");
-    expect(plan.policy.decision).toBe("review");
+    expect(plan.policy.decision).toBe("block");
   });
 
   it("renders required human output sections", async () => {
@@ -79,11 +91,12 @@ describe("npm preview", () => {
     expect(result.stdout).toContain("Registry changes:");
     expect(result.stdout).toContain("Dependency graph:");
     expect(result.stdout).toContain("Scripts added:");
+    expect(result.stdout).toContain("Executable lifecycle scripts:");
     expect(result.stdout).toContain("Baseline observations:");
     expect(result.stdout).toContain("current-lifecycle-script scripted@2.0.0");
     expect(result.stdout).toContain("current-non-default-registry odd-registry@1.0.0");
     expect(result.stdout).toContain("Risk reasons:");
-    expect(result.stdout).toContain("! required action: none");
+    expect(result.stdout).toContain("! required action: human-review");
   });
 
   it("renders JSON output and blocks CI when policy cannot prompt", async () => {
@@ -98,11 +111,13 @@ describe("npm preview", () => {
       readonly policy: { readonly decision: string };
       readonly requiredAction: string;
       readonly baselineObservations: readonly unknown[];
+      readonly executableLifecycleScripts: readonly unknown[];
     };
     expect(result.exitCode).toBe(ExitCodes.failure);
     expect(plan.policy.decision).toBe("block");
     expect(plan.requiredAction).toBe("blocked");
     expect(plan.baselineObservations).toHaveLength(2);
+    expect(plan.executableLifecycleScripts).toHaveLength(1);
   });
 });
 

@@ -2,7 +2,7 @@ import type { PolicyDecision } from "../policy/types.js";
 import type { PreviewPlan } from "../preview/types.js";
 
 export type RequiredAction = "none" | "human-review" | "blocked";
-export type RuntimeDecisionAction = "policy-allow" | "allow-once" | "block" | "cancel";
+export type RuntimeDecisionAction = "policy-allow" | "allow-once" | "allow-selected-scripts-once" | "block" | "cancel";
 export type RuntimeDecisionSource = "policy" | "human-prompt" | "ci" | "non-interactive";
 
 export interface RuntimeDecision {
@@ -10,6 +10,7 @@ export interface RuntimeDecision {
   readonly source: RuntimeDecisionSource;
   readonly requiredAction: RequiredAction;
   readonly reasonIds: readonly string[];
+  readonly allowedLifecycleScripts?: readonly string[];
   readonly auditEvent: DecisionAuditEvent;
 }
 

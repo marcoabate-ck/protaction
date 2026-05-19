@@ -37,11 +37,14 @@ export async function runDetectCommand(args: readonly string[], context: CliCont
   });
   const blocked = hasBlockingFinding(result.findings, loadedConfig.config.detect.blockSeverity);
   recordDetectHistory(loadedConfig.config, context.homeDir, result, blocked);
+  const disabledWarning = loadedConfig.config.detect.enabled
+    ? ""
+    : "detect is disabled by config; running because the command was requested explicitly.";
 
   return {
     exitCode: blocked ? ExitCodes.failure : ExitCodes.success,
     stdout: parsed.options.json ? renderDetectJson(result).trimEnd() : renderDetectHuman(result),
-    stderr: ""
+    stderr: disabledWarning
   };
 }
 

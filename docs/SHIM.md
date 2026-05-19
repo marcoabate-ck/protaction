@@ -75,6 +75,8 @@ The implementation should use a real package manager resolver that:
 
 The shim should delegate to a guard runtime that classifies the intercepted command.
 
+`guard` is an internal Protaction entrypoint used by generated shims. Users should normally run package manager commands through active shims rather than invoking `protaction guard` directly.
+
 Package manager install/update commands should normally trigger `preview`:
 
 - `npm install`
@@ -95,7 +97,7 @@ Package manager script commands may trigger `detect` before execution, depending
 
 ## Local And CI Behavior
 
-Local interactive mode may ask the user to continue, block, allow once, or save a policy decision.
+Local interactive mode may ask the user to block, allow once, or allow selected lifecycle scripts once. Persistent policy changes are shown as explicit snippets first; Protaction should not silently rewrite configuration.
 
 CI mode must be non-interactive. Shims must never prompt in CI. If policy cannot decide, Protaction should fail closed for configured risk thresholds.
 

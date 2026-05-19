@@ -20,15 +20,15 @@ The core product promise is simple: before `npm install`, `pnpm install`, `yarn 
 protaction preview npm install
 ```
 
-The command should:
+`protaction preview` is an analysis command. It must not execute the wrapped package manager command. The command should:
 
 1. Parse the wrapped package manager command.
 2. Identify the package manager and project context.
 3. Reconstruct the dependency and lifecycle impact without executing install scripts.
 4. Detect new, changed, or suspicious package lifecycle scripts.
 5. Present a concise risk summary.
-6. Let the operator continue, block all risky actions, or selectively allow them.
-7. Execute the original command only after an explicit approval path.
+6. Show whether policy would allow, require review, or block the operation.
+7. Leave execution to an explicit package manager command or to the shim workflow.
 
 ### Codebase Detection
 
@@ -63,6 +63,8 @@ The shim workflow should:
 4. Run `preview`, `detect`, or both according to policy.
 5. Execute the real package manager only after approval or policy allow.
 6. Avoid recursive shim execution.
+
+The shim delegates to Protaction's internal `guard` runtime. `guard` is not a primary user workflow; it is the entrypoint generated shims use to resolve the real package manager, run preview or detect, collect runtime decisions, and execute only after policy allows it.
 
 ## Product Principles
 

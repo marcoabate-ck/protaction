@@ -31,6 +31,23 @@ export function renderShimOperation(result: ShimOperationResult): string {
   ].join("\n");
 }
 
+export function renderShimOperations(results: readonly ShimOperationResult[]): string {
+  if (results.length === 1 && results[0] !== undefined) {
+    return renderShimOperation(results[0]);
+  }
+
+  return [
+    "Protaction shim",
+    "",
+    ...results.map((result) =>
+      `${result.message}\nStatus: ${result.status.state}\nShim: ${result.status.shimPath}\nReal ${result.packageManager}: ${result.status.realBinaryPath ?? "missing"}`
+    ),
+    "",
+    "PATH setup:",
+    `  Put ${results[0]?.status.shimDir ?? "~/.protaction/shims"} before the real package manager directories in PATH.`
+  ].join("\n");
+}
+
 function renderRecommendations(statuses: readonly ShimStatus[]): readonly string[] {
   const recommendations = statuses
     .filter((status) => status.state === "inactive")

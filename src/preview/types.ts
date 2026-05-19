@@ -38,6 +38,13 @@ export interface LifecycleScriptChange {
   readonly accuracy?: PreviewAccuracy;
 }
 
+export interface PackageFreshnessObservation {
+  readonly packageName: string;
+  readonly version: string;
+  readonly publishedAt: string;
+  readonly ageMs: number;
+}
+
 export type PreviewObservationKind = "current-lifecycle-script" | "current-non-default-registry";
 export type PreviewObservationSeverity = "info" | "warning";
 
@@ -64,6 +71,7 @@ export interface PreviewPlan {
   readonly registryChanges: readonly RegistryChange[];
   readonly dependencyGraph: DependencyGraphChange;
   readonly scriptsAdded: readonly LifecycleScriptChange[];
+  readonly executableLifecycleScripts: readonly LifecycleScriptChange[];
   readonly scriptsRemoved: readonly LifecycleScriptChange[];
   readonly scriptsUpdated: readonly LifecycleScriptChange[];
   readonly decisionRequired: readonly LifecycleScriptChange[];

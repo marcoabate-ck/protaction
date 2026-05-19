@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import type { PackageManagerName } from "../../config/types.js";
 import { splitPath } from "../../doctor/path.js";
 import { installShim, removeShim, supportedShimPackageManagers, getShimStatus } from "../../shim/manager.js";
-import { renderShimOperation, renderShimStatus } from "../../shim/render.js";
+import { renderShimOperations, renderShimStatus } from "../../shim/render.js";
 import { ExitCodes } from "../../shared/exit-codes.js";
 import type { CliContext } from "../../cli/context.js";
 import type { CliResult } from "../../cli/router.js";
@@ -40,8 +40,7 @@ export function runShimCommand(args: readonly string[], context: CliContext): Cl
       };
     }
 
-    const packageManager = parsed.options.packageManagers[0];
-    if (packageManager === undefined) {
+    if (parsed.options.packageManagers.length === 0) {
       return {
         exitCode: ExitCodes.usage,
         stdout: "",
@@ -49,14 +48,15 @@ export function runShimCommand(args: readonly string[], context: CliContext): Cl
       };
     }
 
-    const result =
+    const results = parsed.options.packageManagers.map((packageManager) =>
       parsed.options.action === "install"
         ? installShim(packageManager, pathEntries, homeDir, cliEntrypointPath())
-        : removeShim(packageManager, pathEntries, homeDir);
+        : removeShim(packageManager, pathEntries, homeDir)
+    );
 
     return {
       exitCode: ExitCodes.success,
-      stdout: renderShimOperation(result),
+      stdout: renderShimOperations(results),
       stderr: ""
     };
   } catch (error) {
