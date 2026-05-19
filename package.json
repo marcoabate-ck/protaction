@@ -1,6 +1,6 @@
 {
   "name": "protaction",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A terminal-first supply chain guard for package manager workflows.",
   "type": "module",
   "packageManager": "pnpm@11.1.2",
