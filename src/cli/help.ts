@@ -9,10 +9,11 @@ export const commandHelps: readonly CommandHelp[] = [
   {
     name: "init",
     summary: "Create a conservative Protaction configuration.",
-    usage: "protaction init [--yes] [--format json|yaml|ts|js] [--agent <id>]",
+    usage: "protaction init [--yes] [--format json|yaml|ts|js] [--mode monitor|warn|strict] [--agent <id>]",
     options: [
       "--yes                  Generate safe defaults without prompts.",
       "--format <format>      Choose json, yaml, ts, or js output.",
+      "--mode <mode>          Set top-level mode: monitor, warn, or strict.",
       "--agent <id>           Include a named AI-agent policy."
     ]
   },

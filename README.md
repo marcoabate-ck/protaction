@@ -47,6 +47,13 @@ Create a conservative project config:
 protaction init --yes
 ```
 
+Choose the generated top-level operating mode:
+
+```sh
+protaction init --yes --mode strict
+protaction init --mode monitor
+```
+
 Preview a package manager command without executing it:
 
 ```sh
@@ -138,6 +145,8 @@ Create a default config with:
 ```sh
 protaction init --yes
 ```
+
+Use `--mode monitor|warn|strict` to choose the generated top-level `mode`. If omitted, `init` writes `mode: warn`. This does not change generated agent policy modes such as `agents.default.mode`, which remain conservative by default.
 
 Example:
 

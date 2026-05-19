@@ -81,6 +81,15 @@ The following prompts are planned but not currently implemented:
 
 `protaction init --yes` should skip prompts and generate a safe default config.
 
+`protaction init --mode monitor|warn|strict` sets the generated config's top-level `mode` field. The flag works with the wizard and with `--yes`; for example:
+
+```sh
+protaction init --yes --mode strict
+protaction init --format yaml --mode monitor
+```
+
+If `--mode` is omitted, init writes `mode: "warn"` in JSON/TS/JS config or `mode: warn` in YAML config. The flag does not rewrite generated agent policy modes such as `agents.default.mode`; those stay on their default conservative values unless changed separately.
+
 Default config should prefer a data-only format unless the user requests otherwise. The recommended default is YAML or JSON because they do not execute code during loading.
 
 The init command must not:

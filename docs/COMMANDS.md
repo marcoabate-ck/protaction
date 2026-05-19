@@ -9,6 +9,8 @@ protaction init
 protaction init --yes
 protaction init --format yaml
 protaction init --format ts
+protaction init --mode strict
+protaction init --yes --mode monitor
 protaction init --agent codex
 ```
 
@@ -104,6 +106,8 @@ Write configuration? [Y/n]
 ```
 
 `protaction init --yes` should skip the wizard and generate a safe default configuration.
+
+`protaction init --mode monitor|warn|strict` should set the generated config's top-level `mode` field. When omitted, the generated config uses `mode: warn`.
 
 Default generation should:
 
