@@ -27,6 +27,12 @@ export function validatePartialConfig(value: unknown, source: string): PartialPr
     throw new Error(`Config ${source} has invalid preview.accuracy.`);
   }
 
+  if (isRecord(preview) && "trustedRegistries" in preview) {
+    if (!Array.isArray(preview.trustedRegistries) || !preview.trustedRegistries.every((item) => typeof item === "string")) {
+      throw new Error(`Config ${source} has invalid preview.trustedRegistries.`);
+    }
+  }
+
   return value as PartialProtactionConfig;
 }
 

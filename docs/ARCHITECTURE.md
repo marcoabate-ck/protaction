@@ -247,7 +247,7 @@ The preview plan should explicitly model:
 - new transitive dependencies
 - updated packages
 - removed packages
-- registry changes
+- registry changes when a true operation-level before/after comparison is available
 - dependency graph size changes and anomalous growth indicators
 - added lifecycle scripts
 - removed lifecycle scripts

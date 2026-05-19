@@ -33,7 +33,8 @@ export const commandHelps: readonly CommandHelp[] = [
     options: [
       "--json                 Emit a stable JSON preview report.",
       "--actor <id>           Apply actor or AI-agent policy.",
-      "--ci                   Force deterministic non-interactive behavior."
+      "--ci                   Force deterministic non-interactive behavior.",
+      "--allow-executable-config  Opt in to loading TS/JS Protaction config."
     ]
   },
   {

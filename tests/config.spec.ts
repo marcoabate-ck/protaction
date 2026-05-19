@@ -14,6 +14,7 @@ describe("configuration", () => {
     expect(config.packageManagers.pnpm.enabled).toBe(true);
     expect(config.preview.failClosed).toBe(true);
     expect(config.preview.blockOnNewLifecycleScripts).toBe(true);
+    expect(config.preview.trustedRegistries).toEqual(["https://registry.npmjs.org"]);
     expect(config.agents.default.mode).toBe("strict");
     expect(config.agents.default.requireHumanReviewForLifecycleScripts).toBe(true);
   });

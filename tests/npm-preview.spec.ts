@@ -53,7 +53,7 @@ describe("npm preview", () => {
     expect(plan.risk.reasons.map((riskReason) => riskReason.id)).not.toContain("script.lifecycle.new");
     expect(plan.risk.reasons.map((riskReason) => riskReason.id)).not.toContain("registry.changed");
     expect(plan.policy.agentPolicyName).toBe("codex");
-    expect(plan.policy.decision).toBe("block");
+    expect(plan.policy.decision).toBe("review");
   });
 
   it("renders required human output sections", async () => {
@@ -83,7 +83,7 @@ describe("npm preview", () => {
     expect(result.stdout).toContain("current-lifecycle-script scripted@2.0.0");
     expect(result.stdout).toContain("current-non-default-registry odd-registry@1.0.0");
     expect(result.stdout).toContain("Risk reasons:");
-    expect(result.stdout).toContain("! required action: human-review");
+    expect(result.stdout).toContain("! required action: none");
   });
 
   it("renders JSON output and blocks CI when policy cannot prompt", async () => {

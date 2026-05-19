@@ -72,6 +72,19 @@ describe("detect", () => {
     expect(result.exitCode).toBe(ExitCodes.success);
     expect(result.stdout).toContain("js.network.exfiltration-signal");
   });
+
+  it("reports multiple bounded matches for the same rule in one file", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "protaction-detect-multi-"));
+    writeFileSync(join(cwd, "index.js"), "eval('one')\neval('two')\n");
+
+    const result = scanProject({
+      rootPath: cwd,
+      include: ["."],
+      exclude: ["node_modules"]
+    });
+
+    expect(result.findings.filter((finding) => finding.ruleId === "js.dynamic-execution.eval")).toHaveLength(2);
+  });
 });
 
 function createDetectFixture(): string {

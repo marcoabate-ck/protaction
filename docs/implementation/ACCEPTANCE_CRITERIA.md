@@ -34,7 +34,7 @@
   - new transitive dependencies
   - updated packages
   - removed packages
-  - registry changes
+  - registry changes when a true operation-level delta is available
   - dependency graph
   - scripts added
   - scripts removed
@@ -68,4 +68,3 @@
 - AI-agent policies are enforced.
 - Unknown AI agents use default agent policy.
 - Human review is explicit and auditable.
-

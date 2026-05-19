@@ -337,7 +337,7 @@ Done when:
 
 ## M13: Accuracy Levels And Lifecycle Source Inspection
 
-Status: completed on 2026-05-18.
+Status: completed on 2026-05-18; follow-up hardening completed in M14.
 
 Finding:
 
@@ -372,7 +372,7 @@ Accuracy semantics:
   - Extract normalized `name@version`, resolved URL, integrity, dependency edge, and package manager source metadata where available.
   - Query registries for package metadata and lifecycle scripts after lockfile parsing.
   - Must support npm registry-compatible metadata APIs and `npm view`-equivalent behavior without executing package code.
-  - Must support private registries and auth via documented npm/pnpm/yarn registry config where feasible.
+  - Private registry support requires explicit trusted registry configuration before authenticated network access.
   - Must use caching, deduplication, bounded concurrency, and deterministic timeout/error handling.
 - `advanced`
   - Parse lockfiles as in `intermediate`.
@@ -380,7 +380,7 @@ Accuracy semantics:
   - Download and inspect actual tarballs without executing package code.
   - Read `package/package.json` from each tarball and extract lifecycle scripts from the artifact that would be installed.
   - Verify integrity when lockfile integrity is available.
-  - Must support npm registry tarballs, private registry tarballs, non-npm tarball URLs where feasible, and clear unsupported-source diagnostics.
+  - Must support npm registry tarballs and trusted private/non-npm tarball boundaries with clear unsupported-source diagnostics.
   - Must use caching, deduplication, bounded concurrency, size limits, archive entry limits, and deterministic timeout/error handling.
 
 Lockfiles and shrinkwrap scope:
@@ -484,7 +484,7 @@ Expected CLI behavior:
   - `registry`
   - `tarball`
   - `unknown`
-- JSON output includes accuracy, source confidence, fetch/cache status, and degradation reasons.
+- JSON output includes accuracy, lifecycle source confidence, and structured fetch/cache/integrity/degradation metadata.
 - `basic` remains offline and should never perform network requests.
 - `intermediate` may perform network requests to registries and must disclose registry access in limitations/output.
 - `advanced` may download tarballs and must disclose tarball inspection, integrity status, and unsupported tarball sources.
@@ -513,14 +513,129 @@ Done when:
 - [x] pnpm `pnpm-lock.yaml` is parsed into the normalized lockfile model
 - [x] Yarn classic `yarn.lock` is parsed or explicitly separated from unsupported Berry cases
 - [x] Yarn Berry lock/cache metadata is parsed where feasible or fails with explicit unsupported diagnostics
-- [x] workspace/importer sections are represented without collapsing unrelated workspace projects
+- [x] workspace/importer sections are represented for pnpm lockfiles where available
 - [x] `basic` remains static, local, offline, and fast
 - [x] `intermediate` queries registry metadata for normalized lockfile packages
-- [x] `advanced` downloads and inspects tarballs without executing package code
+- [x] `advanced` downloads and inspects tarballs for normalized lockfile packages without executing package code
 - [x] `advanced` verifies integrity when available
 - [x] registry and tarball fetches use caching, deduplication, bounded concurrency, and deterministic timeouts
 - [x] private registry/auth behavior is documented and tested with token redaction
 - [x] lifecycle findings record source confidence and accuracy level
-- [x] policy/scoring consume lifecycle findings from all accuracy levels
+- [x] policy/scoring consume lifecycle findings from all accuracy levels and enforce script allow/block policy
 - [x] CI/guard fail closed when configured accuracy cannot be achieved and `preview.failClosed` is enabled
-- [x] tests cover npm package-lock, npm shrinkwrap, pnpm lockfile, Yarn classic, Yarn Berry unsupported/handled behavior, workspaces, scoped packages, aliases, duplicate versions, private registry URLs, tarball URLs, integrity mismatch, cache hits, timeout/fetch failures, all configured lifecycle hooks, and no-code-execution guarantees
+- [x] tests cover npm package-lock, npm shrinkwrap, pnpm lockfile, Yarn classic, Yarn Berry unsupported/handled behavior, pnpm importer metadata, scoped packages, aliases, duplicate versions, private registry URLs, tarball URLs, integrity mismatch, cache hits, timeout/fetch failures, all configured lifecycle hooks, and no-code-execution guarantees
+
+## M14: Preview Accuracy Hardening And Documentation Reconciliation
+
+Status: completed on 2026-05-19.
+
+Source:
+
+- Follow-up reviewer and discovery checks performed after M13.
+- Priority order follows severity: critical findings first, then high, medium, and low.
+
+Critical findings:
+
+- Registry metadata and tarball fetches currently trust lockfile-derived origins.
+- `NPM_TOKEN` / `NODE_AUTH_TOKEN` can be attached to arbitrary origins derived from `resolved` lockfile URLs.
+- This creates credential-exfiltration and SSRF risk in `intermediate` and `advanced` preview.
+
+High findings:
+
+- `intermediate` and `advanced` enrich only normalized packages already present in the current lockfile.
+- Newly requested dependencies that are absent from the lockfile are not inspected for lifecycle scripts.
+- Expected-mode informational limitations, especially `basic` offline behavior, can be scored as risk.
+- `preview.blockOnNewLifecycleScripts`, `scripts.allow`, and `scripts.block` are not fully enforced in preview lifecycle decisions.
+- Tarball inspection bounds compressed tarball bytes but not decompressed archive size.
+
+Medium findings:
+
+- TS/JS config support exists in the loader, but preview does not expose an explicit executable-config loading path.
+- SRI integrity parsing only handles a single `algorithm-digest` pair and can false-positive on multi-digest integrity values.
+- `detect` reports only the first match per rule per file.
+- JSON preview output does not expose structured fetch/cache/integrity/degradation metadata.
+- Registry change documentation exceeds current implementation; `registryChanges` is currently not a real operation delta.
+- `init` wizard documentation describes prompts that are not implemented.
+
+Low findings:
+
+- Missing-lockfile limitations can be duplicated and can clutter output.
+- README default config example implies Yarn is enabled by `init --yes`, but defaults disable Yarn.
+
+Implementation direction:
+
+- Introduce explicit trusted registry policy before network access:
+  - default trusted registry is `https://registry.npmjs.org`;
+  - additional trusted registries must come from explicit Protaction config;
+  - tokens must never be sent to untrusted or lockfile-only origins;
+  - untrusted registry/tarball origins must produce a limitation and risk reason instead of authenticated fetches;
+  - consider blocking private/internal IP ranges unless explicitly allowed.
+- Build preview inspection candidates from both:
+  - normalized lockfile packages;
+  - command-explicit package specs such as `npm install package`, `pnpm add package`, and `yarn add package`.
+- For command-explicit packages:
+  - resolve package metadata through trusted registry APIs without running install commands;
+  - support exact versions, ranges, tags, scoped packages, aliases where feasible, and clear unsupported diagnostics;
+  - inspect direct package lifecycle scripts at `intermediate`;
+  - inspect tarballs at `advanced` when the registry metadata exposes a trusted tarball URL and integrity.
+- Keep `basic` offline and do not score expected offline limitations as risk.
+- Split limitations into:
+  - informational limitations;
+  - accuracy degradation;
+  - security-relevant failures.
+- Score only degradation and security-relevant failures.
+- Apply lifecycle policy consistently:
+  - `scripts.block` yields blocked lifecycle status and policy hard block;
+  - `scripts.allow` yields allowed status when package, version, script, and command constraints match;
+  - `preview.blockOnNewLifecycleScripts` blocks unconfigured new lifecycle scripts when enabled;
+  - AI-agent review policy continues to require review for lifecycle scripts when configured.
+- Replace unbounded tarball parsing with bounded inspection:
+  - compressed byte limit;
+  - decompressed byte limit;
+  - archive entry limit;
+  - maximum `package.json` byte limit;
+  - early abort on limit breach.
+- Support standard SRI parsing with multiple algorithm/digest pairs and pass when any supported digest matches.
+- Make executable config behavior explicit:
+  - document that preview currently loads data-only config by default;
+  - add an explicit flag or documented option before loading JS/TS project config in security-sensitive commands.
+- Improve JSON preview metadata:
+  - active accuracy;
+  - lifecycle source;
+  - trusted/untrusted registry status;
+  - fetch/cache status;
+  - integrity status;
+  - structured degradation reasons.
+- Either implement registry-change operation deltas or document registry observations as baseline-only until a true before/after model exists.
+- Update `detect` to collect multiple bounded matches per rule/file.
+- Dedupe limitations before rendering and scoring.
+
+Documentation reconciliation direction:
+
+- Documentation must describe current behavior accurately:
+  - `intermediate` and `advanced` enrich normalized lockfile packages and command-explicit packages where trusted registry metadata can resolve them;
+  - private registry support requires explicit `preview.trustedRegistries`;
+  - workspace/importer support is partial and strongest for pnpm;
+  - `registryChanges` is not yet a reliable operation delta;
+  - init wizard prompts are currently limited.
+
+Done when:
+
+- [x] authenticated fetches are restricted to trusted registries only
+- [x] tokens are never sent to lockfile-only or untrusted origins
+- [x] untrusted registry and tarball origins produce deterministic limitations and risk reasons
+- [x] tests cover malicious lockfile origins, token redaction, and token non-disclosure to untrusted hosts
+- [x] `intermediate` inspects command-explicit new dependencies absent from the current lockfile
+- [x] `advanced` inspects command-explicit new dependency tarballs when trusted metadata is available
+- [x] tests cover new package lifecycle detection for npm, pnpm, and Yarn command specs
+- [x] expected `basic` offline limitations do not contribute risk points
+- [x] accuracy degradation and security failures remain scored and visible
+- [x] lifecycle allow/block policy and `blockOnNewLifecycleScripts` affect script statuses, policy subject, and hard blocks
+- [x] tarball inspection uses bounded decompression, archive entry limits, and package.json size limits
+- [x] SRI multi-digest integrity verification is implemented and tested
+- [x] executable config behavior for preview is explicit, documented, and tested through the shared loader plus preview CLI flag
+- [x] JSON preview output exposes structured accuracy/fetch/cache/integrity/degradation metadata
+- [x] registry changes are documented as baseline observations until true operation deltas exist
+- [x] `detect` can report multiple bounded matches per rule/file
+- [x] missing-lockfile limitations are deduplicated
+- [x] README and docs accurately reflect the implementation after the fixes

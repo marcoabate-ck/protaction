@@ -15,6 +15,7 @@ export interface PackageManagerConfig {
 export interface PreviewConfig {
   readonly mode: "interactive" | "non-interactive";
   readonly accuracy: PreviewAccuracy;
+  readonly trustedRegistries: readonly string[];
   readonly failClosed: boolean;
   readonly blockOnNewLifecycleScripts: boolean;
   readonly blockIfPublishedWithin: string;

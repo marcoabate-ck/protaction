@@ -132,6 +132,25 @@ function createPlan(decision: "allow" | "review" | "block"): PreviewPlan {
     },
     requiredAction: decision === "allow" ? "none" : decision === "review" ? "human-review" : "blocked",
     baselineObservations: [],
-    limitations: []
+    limitations: [],
+    inspection: {
+      accuracy: "basic",
+      degraded: false,
+      trustedRegistries: ["https://registry.npmjs.org"],
+      degradationReasons: [],
+      fetch: {
+        registryMetadata: "not-used",
+        tarballs: "not-used",
+        cache: "in-memory"
+      },
+      integrity: {
+        missing: [],
+        mismatched: []
+      },
+      untrusted: {
+        registries: [],
+        tarballs: []
+      }
+    }
   };
 }

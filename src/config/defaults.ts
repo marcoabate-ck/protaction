@@ -24,6 +24,7 @@ export function createDefaultConfig(): ProtactionConfig {
     preview: {
       mode: "interactive",
       accuracy: "basic",
+      trustedRegistries: ["https://registry.npmjs.org"],
       failClosed: true,
       blockOnNewLifecycleScripts: true,
       blockIfPublishedWithin: "1h",

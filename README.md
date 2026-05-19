@@ -84,8 +84,10 @@ Preview output includes a deterministic risk score, risk label, reason ids, depe
 Preview accuracy is configurable:
 
 - `basic`: local and offline; uses manifests and parsed lockfiles only.
-- `intermediate`: also queries registry metadata for lifecycle scripts.
-- `advanced`: also downloads package tarballs, verifies integrity when present, and reads `package/package.json` without executing code.
+- `intermediate`: also queries trusted registry metadata for lifecycle scripts in packages normalized from the current lockfile and command-explicit packages.
+- `advanced`: also downloads trusted package tarballs, verifies integrity when present, and reads `package/package.json` without executing code.
+
+Authenticated registry and tarball access is restricted to `preview.trustedRegistries`.
 
 ### Scan A Codebase
 
@@ -148,11 +150,13 @@ packageManagers:
     enabled: true
     preview: auto
   yarn:
-    enabled: true
+    enabled: false
     preview: auto
 preview:
   mode: interactive
   accuracy: basic
+  trustedRegistries:
+    - https://registry.npmjs.org
   failClosed: true
 detect:
   enabled: true
@@ -209,7 +213,9 @@ Protaction guarantees these baseline boundaries:
 
 ## Limitations
 
-`basic` preview is static and offline. Higher accuracy levels may use registry requests or tarball downloads. Auth tokens from `NPM_TOKEN` or `NODE_AUTH_TOKEN` are redacted from output and cache keys.
+`basic` preview is static and offline. Higher accuracy levels may use registry requests or tarball downloads for packages reconstructed from supported lockfiles and package specs. Auth tokens from `NPM_TOKEN` or `NODE_AUTH_TOKEN` are redacted from output and cache keys.
+
+Private registries must be listed in `preview.trustedRegistries` before Protaction contacts them or sends bearer tokens.
 
 Yarn Berry lockfile parsing is reported as unsupported when it cannot be reconstructed safely.
 

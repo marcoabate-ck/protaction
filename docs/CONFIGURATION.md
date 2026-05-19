@@ -41,6 +41,7 @@ TypeScript and JavaScript configuration files are executable code. Protaction mu
 Rules for implementation:
 
 - never load project TS/JS configuration while running `detect` unless the user explicitly allows executable config loading
+- never load project TS/JS configuration while running `preview` unless the user passes `--allow-executable-config`
 - prefer data-only parsing when possible
 - make executable config loading visible in output
 - support a non-executable JSON fallback for high-security and CI environments
@@ -58,18 +59,23 @@ Configuration precedence should be:
 
 Higher priority settings override lower priority settings.
 
+Not every configuration key has a CLI override today. For example, `preview.accuracy` is currently configured through config files rather than a `preview` command flag.
+
 ## Initialization
 
-`protaction init` should generate project configuration through a guided local wizard.
+`protaction init` generates project configuration through a guided local wizard.
 
-The wizard should be safe and short. It should collect:
+The current wizard is intentionally short. It collects:
 
 - config format: TS, JS, JSON, YAML
 - operating mode
+- AI-agent policy enablement
+
+The following prompts are planned but not currently implemented:
+
 - package managers to guard
 - detect enablement
 - shim guidance
-- AI-agent policy enablement
 - named agent policies
 - CI posture
 
@@ -119,6 +125,7 @@ export default defineConfig({
   preview: {
     mode: "interactive",
     accuracy: "basic",
+    trustedRegistries: ["https://registry.npmjs.org"],
     failClosed: true,
     blockOnNewLifecycleScripts: true,
     blockIfPublishedWithin: "1h",
@@ -202,6 +209,7 @@ export default defineConfig({
   "preview": {
     "mode": "interactive",
     "accuracy": "basic",
+    "trustedRegistries": ["https://registry.npmjs.org"],
     "failClosed": true,
     "blockOnNewLifecycleScripts": true,
     "blockIfPublishedWithin": "1h",
@@ -266,10 +274,12 @@ export default defineConfig({
 `preview.accuracy` controls how far Protaction goes when discovering lifecycle scripts.
 
 - `basic` is local, offline, and fast. It parses manifests and supported lockfiles, including `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, and Yarn classic `yarn.lock`. It never contacts registries and never downloads tarballs.
-- `intermediate` starts from parsed lockfiles and queries registry metadata for package scripts. It uses bounded concurrency, in-memory cache keys scoped by registry URL and package version, and request timeouts.
-- `advanced` starts from parsed lockfiles, queries registry metadata when useful, then downloads resolved tarballs and reads `package/package.json` without executing package code. It verifies integrity when lockfile or registry metadata provides it.
+- `intermediate` starts from packages normalized from the current lockfile and command-explicit package specs, then queries trusted registry metadata for package scripts. It uses bounded concurrency, in-memory cache keys scoped by registry URL and package version, and request timeouts.
+- `advanced` starts from packages normalized from the current lockfile and command-explicit package specs, queries trusted registry metadata when useful, then downloads trusted resolved tarballs and reads `package/package.json` without executing package code. It verifies integrity when lockfile or registry metadata provides it.
 
-Higher accuracy levels can use network access. Protaction sends `NPM_TOKEN` or `NODE_AUTH_TOKEN` as a bearer token when present, but redacts tokens from output, errors, and cache keys.
+`preview.trustedRegistries` controls which registry origins Protaction may contact during `intermediate` and `advanced` preview. The default trusted registry is `https://registry.npmjs.org`. Add private registries explicitly before using authenticated higher-accuracy preview against them.
+
+Higher accuracy levels can use network access. Protaction sends `NPM_TOKEN` or `NODE_AUTH_TOKEN` as a bearer token only to trusted registry or tarball origins, and redacts tokens from output, errors, and cache keys.
 
 If the configured accuracy cannot be achieved and `preview.failClosed` is enabled, CI and non-interactive guard runs fail closed.
 
@@ -288,6 +298,9 @@ packageManagers:
       - build
 preview:
   mode: interactive
+  accuracy: basic
+  trustedRegistries:
+    - https://registry.npmjs.org
   failClosed: true
   blockOnNewLifecycleScripts: true
   blockIfPublishedWithin: 1h
@@ -414,7 +427,7 @@ Allowed lifecycle script entries should be as narrow as practical:
 
 Broad package-level or global script allows should require explicit configuration and should never be the default persistence behavior.
 
-When preview finds newly introduced, changed, or unconfigured scripts, local interactive mode may let the user allow scripts once or save selected decisions back to configuration.
+Preview applies `scripts.allow`, `scripts.block`, and `preview.blockOnNewLifecycleScripts` across lifecycle findings from all accuracy levels.
 
 ## CI Guidance
 

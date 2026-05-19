@@ -11,6 +11,7 @@ import type { PolicyActor } from "../../policy/types.js";
 interface PreviewCliOptions {
   readonly json: boolean;
   readonly ci: boolean;
+  readonly allowExecutableConfig: boolean;
   readonly actor: PolicyActor;
   readonly wrappedCommand: readonly string[];
 }
@@ -40,7 +41,8 @@ export async function runPreviewCommand(args: readonly string[], context: CliCon
     commandArgs: commandArgs.length === 0 ? ["install"] : commandArgs,
     actor: parsed.options.actor,
     ci: parsed.options.ci,
-    interactive: context.isInteractive
+    interactive: context.isInteractive,
+    allowExecutableConfig: parsed.options.allowExecutableConfig
   });
 
   return {
@@ -57,6 +59,7 @@ interface BuildPreviewInput {
   readonly actor: PolicyActor;
   readonly ci: boolean;
   readonly interactive: boolean;
+  readonly allowExecutableConfig: boolean;
 }
 
 function buildPreviewPlan(packageManager: PackageManagerName, input: BuildPreviewInput) {
@@ -78,6 +81,7 @@ function isSupportedPreviewPackageManager(value: string | undefined): value is P
 function parsePreviewOptions(args: readonly string[]): { readonly options: PreviewCliOptions } | { readonly error: string } {
   let json = false;
   let ci = false;
+  let allowExecutableConfig = false;
   let actor: PolicyActor = { kind: "human" };
   const wrappedCommand: string[] = [];
 
@@ -87,6 +91,8 @@ function parsePreviewOptions(args: readonly string[]): { readonly options: Previ
       json = true;
     } else if (arg === "--ci") {
       ci = true;
+    } else if (arg === "--allow-executable-config") {
+      allowExecutableConfig = true;
     } else if (arg === "--actor") {
       const value = args[index + 1];
       if (value === undefined || value.startsWith("-")) {
@@ -107,6 +113,7 @@ function parsePreviewOptions(args: readonly string[]): { readonly options: Previ
     options: {
       json,
       ci,
+      allowExecutableConfig,
       actor,
       wrappedCommand
     }

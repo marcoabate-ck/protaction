@@ -10,6 +10,7 @@ export interface BuildYarnPreviewOptions {
   readonly ci?: boolean;
   readonly interactive?: boolean;
   readonly homeDir?: string;
+  readonly allowExecutableConfig?: boolean;
 }
 
 export async function buildYarnPreviewPlan(options: BuildYarnPreviewOptions): Promise<PreviewPlan> {

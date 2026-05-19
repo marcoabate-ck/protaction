@@ -72,4 +72,25 @@ export interface PreviewPlan {
   readonly requiredAction: RequiredAction;
   readonly baselineObservations: readonly PreviewObservation[];
   readonly limitations: readonly string[];
+  readonly inspection: PreviewInspectionSummary;
+}
+
+export interface PreviewInspectionSummary {
+  readonly accuracy: PreviewAccuracy;
+  readonly degraded: boolean;
+  readonly trustedRegistries: readonly string[];
+  readonly degradationReasons: readonly string[];
+  readonly fetch: {
+    readonly registryMetadata: "not-used" | "used";
+    readonly tarballs: "not-used" | "used";
+    readonly cache: "in-memory";
+  };
+  readonly integrity: {
+    readonly missing: readonly string[];
+    readonly mismatched: readonly string[];
+  };
+  readonly untrusted: {
+    readonly registries: readonly string[];
+    readonly tarballs: readonly string[];
+  };
 }

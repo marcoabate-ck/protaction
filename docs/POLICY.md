@@ -44,6 +44,8 @@ Policies should support:
 - blocking packages that introduce new executables
 - allowing known lifecycle scripts with narrow, reasoned entries
 
+Some policy examples are target behavior. Current preview policy evaluates risk, agent review requirements, lifecycle `scripts.allow` / `scripts.block`, and trusted-registry fetch boundaries.
+
 ## Version Freshness Policy
 
 Version freshness policy limits packages that were published too recently.
@@ -142,6 +144,8 @@ Initial deterministic reason candidates:
 - `+20`: lockfile registry differs from configured registry
 - `+20`: package manager lockfile contains unexpected source URL
 - `+15`: manifest and lockfile disagree on resolved dependency
+
+Current preview reports already-present non-default registries as baseline observations rather than operation-level registry changes. Trusted-registry fetch boundaries are enforced for registry metadata and tarball inspection.
 
 ### Script Command Signals
 

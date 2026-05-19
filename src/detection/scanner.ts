@@ -17,12 +17,9 @@ export function scanProject(options: DetectionScanOptions): DetectionScanResult 
         continue;
       }
 
-      const match = content.match(rule.pattern);
-      if (match === null) {
-        continue;
+      for (const match of collectMatches(content, rule.pattern)) {
+        findings.push(findingFromRule(rule, relativePath, content, match));
       }
-
-      findings.push(findingFromRule(rule, relativePath, content, match));
     }
   }
 
@@ -39,6 +36,22 @@ export function scanProject(options: DetectionScanOptions): DetectionScanResult 
       return `${left.file}:${left.ruleId}`.localeCompare(`${right.file}:${right.ruleId}`);
     })
   };
+}
+
+function collectMatches(content: string, pattern: RegExp): readonly RegExpMatchArray[] {
+  const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
+  const globalPattern = new RegExp(pattern.source, flags);
+  const matches: RegExpMatchArray[] = [];
+  const maxMatchesPerRulePerFile = 50;
+
+  for (const match of content.matchAll(globalPattern)) {
+    matches.push(match);
+    if (matches.length >= maxMatchesPerRulePerFile) {
+      break;
+    }
+  }
+
+  return matches;
 }
 
 function severityRank(severity: DetectionFinding["severity"]): number {

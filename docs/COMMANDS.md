@@ -33,6 +33,7 @@ protaction preview npm install
 protaction preview npm install lodash
 protaction preview pnpm add react
 protaction preview yarn install
+protaction preview --allow-executable-config npm install
 ```
 
 Primary codebase detection command:
@@ -63,16 +64,19 @@ protaction shim remove --all
 
 ## Expected Init Output
 
-`protaction init` should guide the user through creating an initial configuration file without requiring manual editing.
+`protaction init` guides the user through creating an initial configuration file without requiring manual editing.
 
-The wizard should ask only high-value questions:
+The current wizard asks only the first high-value questions:
 
 - preferred config format: TypeScript, JavaScript, JSON, YAML
 - operating mode: monitor, warn, strict
+- whether AI-agent policies should be enabled
+
+Additional prompts are planned:
+
 - package managers to guard: npm, pnpm, yarn
 - whether to enable shim instructions
 - whether to enable `detect`
-- whether AI-agent policies should be enabled
 - which known agents should get named policies, such as Codex or Claude Code
 - whether CI should use strict defaults
 
@@ -102,6 +106,8 @@ Default generation should:
 - enable conservative `agents.default`
 - include named examples for `codex` and `claudeCode`
 - avoid installing shims automatically
+
+The current default enables npm and pnpm, disables Yarn by default, enables detection, and keeps shim installation explicit.
 
 ## Expected Doctor Output
 
@@ -169,7 +175,7 @@ Preview output should answer:
 - Which transitive dependencies are newly added?
 - Which packages are updated?
 - Which packages are removed?
-- Did any package registry change?
+- Did any package registry change, when a true operation delta is available?
 - Did the dependency graph grow anomalously?
 - Which scripts were added?
 - Which scripts were removed?
@@ -177,6 +183,7 @@ Preview output should answer:
 - What risks or limitations were detected?
 - What numeric risk score was assigned?
 - Which deterministic reasons contributed to the risk score?
+- Which preview accuracy, fetch, integrity, and degradation metadata were produced in JSON mode?
 - Which actor or AI agent policy was applied?
 - What decisions are available?
 
@@ -219,6 +226,8 @@ Risk reasons:
 Agent policy:
 ! codex requires human review for new direct dependencies
 ```
+
+Current preview reports non-default registries already present in the lockfile as baseline observations. `registryChanges` is reserved for true operation-level registry drift.
 
 Lifecycle scripts should be shown separately, especially when they are new, removed, changed, or not covered by configuration:
 

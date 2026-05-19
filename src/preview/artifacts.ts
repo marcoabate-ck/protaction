@@ -45,7 +45,13 @@ const registryMetadataCache = new Map<string, RegistryMetadataResult>();
 const tarballInspectionCache = new Map<string, TarballInspectionResult>();
 const requestTimeoutMs = 10_000;
 const maxTarballBytes = 50 * 1024 * 1024;
+const maxDecompressedTarballBytes = 200 * 1024 * 1024;
 const maxTarEntries = 20_000;
+const maxPackageJsonBytes = 2 * 1024 * 1024;
+
+export interface AccuracyInspectionOptions {
+  readonly trustedRegistries: readonly string[];
+}
 
 export function clearPreviewArtifactCaches(): void {
   registryMetadataCache.clear();
@@ -67,14 +73,15 @@ export function readProjectSnapshot(cwd: string, packageManager: PackageManagerN
 export async function enrichPackagesForAccuracy(
   packages: readonly NormalizedPackage[],
   accuracy: PreviewAccuracy,
-  limitations: string[]
+  limitations: string[],
+  options: AccuracyInspectionOptions
 ): Promise<readonly NormalizedPackage[]> {
   if (accuracy === "basic" || packages.length === 0) {
     return packages;
   }
 
   const registryPackages = await mapWithConcurrency(packages, 8, async (item) => {
-    const result = await fetchRegistryMetadata(item);
+    const result = await fetchRegistryMetadata(item, options);
     if (result.error !== undefined) {
       limitations.push(result.error);
       return item;
@@ -92,7 +99,7 @@ export async function enrichPackagesForAccuracy(
       limitations.push(`Tarball integrity missing for ${item.name}@${item.version}.`);
     }
 
-    const result = await inspectTarball(item);
+    const result = await inspectTarball(item, options);
     if (result.error !== undefined) {
       limitations.push(result.error);
       return item;
@@ -265,21 +272,21 @@ function parseYarnClassicPackages(content: string): readonly NormalizedPackage[]
   return packages;
 }
 
-async function fetchRegistryMetadata(item: NormalizedPackage): Promise<RegistryMetadataResult> {
-  if (item.version === "unknown") {
-    return { error: `Registry metadata unavailable for ${item.name}: version is unknown.`, cacheHit: false };
+async function fetchRegistryMetadata(item: NormalizedPackage, options: AccuracyInspectionOptions): Promise<RegistryMetadataResult> {
+  const metadataUrl = registryMetadataUrl(item, options.trustedRegistries);
+  if ("error" in metadataUrl) {
+    return { error: metadataUrl.error, cacheHit: false };
   }
 
-  const metadataUrl = registryMetadataUrl(item);
-  const key = sanitizeCacheKey(metadataUrl);
+  const key = sanitizeCacheKey(metadataUrl.url);
   const cached = registryMetadataCache.get(key);
   if (cached !== undefined) {
     return { ...cached, cacheHit: true };
   }
 
   try {
-    const response = await fetch(metadataUrl, {
-      headers: authHeaders(),
+    const response = await fetch(metadataUrl.url, {
+      headers: authHeaders(metadataUrl.url, options.trustedRegistries),
       signal: AbortSignal.timeout(requestTimeoutMs)
     });
     if (!response.ok) {
@@ -291,16 +298,13 @@ async function fetchRegistryMetadata(item: NormalizedPackage): Promise<RegistryM
       return cacheRegistryResult(key, { error: `Registry metadata unavailable for ${item.name}@${item.version}: invalid response.`, cacheHit: false });
     }
 
-    const dist = isRecord(body.dist) ? body.dist : {};
+    const metadataPackage = packageFromRegistryBody(body, item);
+    if (metadataPackage === undefined) {
+      return cacheRegistryResult(key, { error: `Registry metadata unavailable for ${item.name}@${item.version}: version could not be resolved.`, cacheHit: false });
+    }
+
     return cacheRegistryResult(key, {
-      packageInfo: {
-        name: String(body.name ?? item.name),
-        version: String(body.version ?? item.version),
-        resolved: typeof dist.tarball === "string" ? dist.tarball : item.resolved,
-        integrity: typeof dist.integrity === "string" ? dist.integrity : item.integrity,
-        scripts: filterLifecycleScripts(isRecord(body.scripts) ? stringifyRecord(body.scripts) : undefined),
-        source: "registry"
-      },
+      packageInfo: metadataPackage,
       cacheHit: false
     });
   } catch (error) {
@@ -308,20 +312,73 @@ async function fetchRegistryMetadata(item: NormalizedPackage): Promise<RegistryM
   }
 }
 
-async function inspectTarball(item: NormalizedPackage): Promise<TarballInspectionResult> {
+function packageFromRegistryBody(body: Readonly<Record<string, unknown>>, item: NormalizedPackage): NormalizedPackage | undefined {
+  const versionBody = registryVersionBody(body, item.version);
+  if (versionBody === undefined) {
+    return undefined;
+  }
+
+  const dist = isRecord(versionBody.dist) ? versionBody.dist : {};
+  return {
+    name: String(versionBody.name ?? body.name ?? item.name),
+    version: String(versionBody.version ?? item.version),
+    resolved: typeof dist.tarball === "string" ? dist.tarball : item.resolved,
+    integrity: typeof dist.integrity === "string" ? dist.integrity : item.integrity,
+    scripts: filterLifecycleScripts(isRecord(versionBody.scripts) ? stringifyRecord(versionBody.scripts) : undefined),
+    source: "registry",
+    workspace: item.workspace
+  };
+}
+
+function registryVersionBody(body: Readonly<Record<string, unknown>>, requestedVersion: string): Readonly<Record<string, unknown>> | undefined {
+  if (typeof body.version === "string") {
+    return body;
+  }
+
+  const versions = isRecord(body.versions) ? body.versions : undefined;
+  if (versions === undefined) {
+    return undefined;
+  }
+
+  const exact = typeof versions[requestedVersion] === "object" && versions[requestedVersion] !== null && !Array.isArray(versions[requestedVersion])
+    ? versions[requestedVersion] as Readonly<Record<string, unknown>>
+    : undefined;
+  if (exact !== undefined) {
+    return exact;
+  }
+
+  const distTags = isRecord(body["dist-tags"]) ? body["dist-tags"] : {};
+  const tag = requestedVersion === "unknown" ? "latest" : requestedVersion;
+  const taggedVersion = typeof distTags[tag] === "string" ? distTags[tag] : undefined;
+  if (taggedVersion !== undefined) {
+    const tagged = versions[taggedVersion];
+    if (isRecord(tagged)) {
+      return tagged;
+    }
+  }
+
+  return undefined;
+}
+
+async function inspectTarball(item: NormalizedPackage, options: AccuracyInspectionOptions): Promise<TarballInspectionResult> {
   if (item.resolved === undefined) {
     return { error: `Tarball unavailable for ${item.name}@${item.version}: no resolved URL.`, cacheHit: false };
   }
 
-  const key = `${sanitizeCacheKey(item.resolved)}\u0000${item.integrity ?? ""}`;
+  const trustedResolved = trustedUrl(item.resolved, options.trustedRegistries);
+  if (trustedResolved === undefined) {
+    return { error: `Tarball untrusted for ${item.name}@${item.version}: ${redactSecrets(item.resolved)} is not in preview.trustedRegistries.`, cacheHit: false };
+  }
+
+  const key = `${sanitizeCacheKey(trustedResolved)}\u0000${item.integrity ?? ""}`;
   const cached = tarballInspectionCache.get(key);
   if (cached !== undefined) {
     return { ...cached, cacheHit: true };
   }
 
   try {
-    const response = await fetch(item.resolved, {
-      headers: authHeaders(),
+    const response = await fetch(trustedResolved, {
+      headers: authHeaders(trustedResolved, options.trustedRegistries),
       signal: AbortSignal.timeout(requestTimeoutMs)
     });
     if (!response.ok) {
@@ -347,10 +404,11 @@ async function inspectTarball(item: NormalizedPackage): Promise<TarballInspectio
       packageInfo: {
         name: packageJson.name ?? item.name,
         version: packageJson.version ?? item.version,
-        resolved: item.resolved,
+        resolved: trustedResolved,
         integrity: item.integrity,
         scripts: filterLifecycleScripts(packageJson.scripts),
-        source: "tarball"
+        source: "tarball",
+        workspace: item.workspace
       },
       integrityVerified,
       cacheHit: false
@@ -358,6 +416,72 @@ async function inspectTarball(item: NormalizedPackage): Promise<TarballInspectio
   } catch (error) {
     return cacheTarballResult(key, { error: redactSecrets(`Tarball unavailable for ${item.name}@${item.version}: ${error instanceof Error ? error.message : String(error)}.`), cacheHit: false });
   }
+}
+
+function registryMetadataUrl(item: NormalizedPackage, trustedRegistries: readonly string[]): { readonly url: string } | { readonly error: string } {
+  const encodedName = item.name.startsWith("@") ? item.name.replace("/", "%2F") : item.name;
+  const versionPath = item.version === "unknown" ? "" : `/${encodeURIComponent(item.version)}`;
+  const baseRegistry = registryForPackage(item, trustedRegistries);
+  if ("error" in baseRegistry) {
+    return baseRegistry;
+  }
+
+  return { url: `${baseRegistry.url}/${encodedName}${versionPath}` };
+}
+
+function registryForPackage(item: NormalizedPackage, trustedRegistries: readonly string[]): { readonly url: string } | { readonly error: string } {
+  if (item.resolved !== undefined) {
+    const trustedResolved = trustedUrl(item.resolved, trustedRegistries);
+    if (trustedResolved === undefined) {
+      return { error: `Registry untrusted for ${item.name}@${item.version}: ${redactSecrets(item.resolved)} is not in preview.trustedRegistries.` };
+    }
+
+    return { url: originWithoutCredentials(trustedResolved) ?? "https://registry.npmjs.org" };
+  }
+
+  const firstTrusted = trustedRegistryOrigins(trustedRegistries)[0] ?? "https://registry.npmjs.org";
+  return { url: firstTrusted };
+}
+
+function trustedUrl(value: string, trustedRegistries: readonly string[]): string | undefined {
+  try {
+    const url = new URL(value);
+    if (!trustedRegistryOrigins(trustedRegistries).includes(url.origin)) {
+      return undefined;
+    }
+
+    url.username = "";
+    url.password = "";
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+function trustedRegistryOrigins(trustedRegistries: readonly string[]): readonly string[] {
+  return trustedRegistries
+    .map((item) => originWithoutCredentials(item))
+    .filter((item): item is string => item !== undefined);
+}
+
+function originWithoutCredentials(value: string): string | undefined {
+  try {
+    const url = new URL(value);
+    url.username = "";
+    url.password = "";
+    return url.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+function authHeaders(url: string, trustedRegistries: readonly string[]): HeadersInit {
+  if (trustedUrl(url, trustedRegistries) === undefined) {
+    return {};
+  }
+
+  const token = process.env.NPM_TOKEN ?? process.env.NODE_AUTH_TOKEN;
+  return token === undefined || token.length === 0 ? {} : { authorization: `Bearer ${token}` };
 }
 
 function mergePackageInfo(base: NormalizedPackage, update: NormalizedPackage | undefined): NormalizedPackage {
@@ -416,26 +540,6 @@ function parseYarnDescriptor(header: string): { readonly name: string; readonly 
   return { name: first.slice(0, atIndex) };
 }
 
-function registryMetadataUrl(item: NormalizedPackage): string {
-  const encodedName = item.name.startsWith("@") ? item.name.replace("/", "%2F") : item.name;
-  const defaultUrl = `https://registry.npmjs.org/${encodedName}/${item.version}`;
-  if (item.resolved === undefined) {
-    return defaultUrl;
-  }
-
-  try {
-    const resolved = new URL(item.resolved);
-    return `${resolved.origin}/${encodedName}/${item.version}`;
-  } catch {
-    return defaultUrl;
-  }
-}
-
-function authHeaders(): HeadersInit {
-  const token = process.env.NPM_TOKEN ?? process.env.NODE_AUTH_TOKEN;
-  return token === undefined || token.length === 0 ? {} : { authorization: `Bearer ${token}` };
-}
-
 function sanitizeCacheKey(value: string): string {
   try {
     const url = new URL(value);
@@ -474,16 +578,30 @@ function verifyIntegrity(buffer: Buffer, integrity: string | undefined): boolean
     return undefined;
   }
 
-  const [algorithm, expected] = integrity.split("-");
-  if (algorithm !== "sha512" && algorithm !== "sha384" && algorithm !== "sha256") {
-    return undefined;
+  let sawSupportedDigest = false;
+  for (const digest of integrity.split(/\s+/u)) {
+    const separator = digest.indexOf("-");
+    if (separator <= 0) {
+      continue;
+    }
+
+    const algorithm = digest.slice(0, separator);
+    const expected = digest.slice(separator + 1);
+    if (algorithm !== "sha512" && algorithm !== "sha384" && algorithm !== "sha256") {
+      continue;
+    }
+
+    sawSupportedDigest = true;
+    if (createHash(algorithm).update(buffer).digest("base64") === expected) {
+      return true;
+    }
   }
 
-  return createHash(algorithm).update(buffer).digest("base64") === expected;
+  return sawSupportedDigest ? false : undefined;
 }
 
 function readPackageJsonFromTarball(buffer: Buffer): { readonly name?: string; readonly version?: string; readonly scripts?: Readonly<Record<string, string>> } | null {
-  const tar = gunzipSync(buffer);
+  const tar = gunzipSync(buffer, { maxOutputLength: maxDecompressedTarballBytes });
   let offset = 0;
   let entries = 0;
   while (offset + 512 <= tar.length) {
@@ -502,7 +620,15 @@ function readPackageJsonFromTarball(buffer: Buffer): { readonly name?: string; r
     const size = Number.parseInt(sizeText, 8) || 0;
     const bodyStart = offset + 512;
     const bodyEnd = bodyStart + size;
+    if (bodyEnd > tar.length) {
+      throw new Error("tarball entry exceeds archive bounds");
+    }
+
     if (name === "package/package.json") {
+      if (size > maxPackageJsonBytes) {
+        throw new Error(`package/package.json exceeds ${maxPackageJsonBytes} bytes`);
+      }
+
       return JSON.parse(tar.subarray(bodyStart, bodyEnd).toString("utf8")) as { readonly name?: string; readonly version?: string; readonly scripts?: Readonly<Record<string, string>> };
     }
 
