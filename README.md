@@ -6,6 +6,10 @@ It can preview package manager operations before they execute, scan local projec
 
 Repository: [marcoabate-ck/protaction](https://github.com/marcoabate-ck/protaction)
 
+## Warning
+⚠️ This library is still under active development and is not ready for use yet, especially in production environments.
+Once this notice is removed, the library can be considered ready for usage.
+
 ## Requirements
 
 - Node.js `>=22.13.0`
