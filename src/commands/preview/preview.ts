@@ -2,6 +2,8 @@ import { buildNpmPreviewPlan } from "../../preview/npm-preview.js";
 import { buildPnpmPreviewPlan } from "../../preview/pnpm-preview.js";
 import { renderPreviewHuman, renderPreviewJson } from "../../preview/render.js";
 import { buildYarnPreviewPlan } from "../../preview/yarn-preview.js";
+import { loadConfig } from "../../config/loader.js";
+import { recordPreviewHistory } from "../../audit/history.js";
 import { ExitCodes } from "../../shared/exit-codes.js";
 import type { CliContext } from "../../cli/context.js";
 import type { CliResult } from "../../cli/router.js";
@@ -44,6 +46,8 @@ export async function runPreviewCommand(args: readonly string[], context: CliCon
     interactive: context.isInteractive,
     allowExecutableConfig: parsed.options.allowExecutableConfig
   });
+  const loadedConfig = await loadConfig({ cwd: context.cwd, homeDir: context.homeDir, allowExecutableConfig: parsed.options.allowExecutableConfig });
+  recordPreviewHistory(loadedConfig.config, context.homeDir, plan);
 
   return {
     exitCode: plan.policy.decision === "block" ? ExitCodes.failure : ExitCodes.success,

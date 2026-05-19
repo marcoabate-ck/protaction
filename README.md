@@ -65,6 +65,7 @@ Diagnose package managers, shims, config, PATH, and active policy:
 
 ```sh
 protaction doctor
+protaction history --limit 10
 ```
 
 ## Common Workflows
@@ -88,6 +89,7 @@ Preview accuracy is configurable:
 - `advanced`: also downloads trusted package tarballs, verifies integrity when present, and reads `package/package.json` without executing code.
 
 Authenticated registry and tarball access is restricted to `preview.trustedRegistries`.
+Even trusted registries are blocked by default when they use insecure URLs or resolve to private/internal networks. Use `preview.allowedRegistryHosts` or `preview.allowPrivateRegistryNetworks` only for explicit private registry opt-in.
 
 ### Scan A Codebase
 
@@ -157,6 +159,8 @@ preview:
   accuracy: basic
   trustedRegistries:
     - https://registry.npmjs.org
+  allowPrivateRegistryNetworks: false
+  allowedRegistryHosts: []
   failClosed: true
 detect:
   enabled: true
@@ -176,6 +180,10 @@ agents:
     requireHumanReviewForNewDirectDependencies: true
     requireHumanReviewForLifecycleScripts: true
     allowDependencyAdditions: policy-only
+audit:
+  enabled: true
+  retentionDays: 90
+  detail: summary
 ```
 
 Supported project config files:
@@ -216,6 +224,8 @@ Protaction guarantees these baseline boundaries:
 `basic` preview is static and offline. Higher accuracy levels may use registry requests or tarball downloads for packages reconstructed from supported lockfiles and package specs. Auth tokens from `NPM_TOKEN` or `NODE_AUTH_TOKEN` are redacted from output and cache keys.
 
 Private registries must be listed in `preview.trustedRegistries` before Protaction contacts them or sends bearer tokens.
+
+Protaction keeps local summary-only analysis history at `~/.config/protaction/history.ndjson` by default. History includes scores, reason ids, counts, decisions, accuracy, and degradation status; it does not persist script command bodies, full environments, tokens, or credential-bearing URLs.
 
 Yarn Berry lockfile parsing is reported as unsupported when it cannot be reconstructed safely.
 

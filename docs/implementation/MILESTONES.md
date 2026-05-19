@@ -639,3 +639,61 @@ Done when:
 - [x] `detect` can report multiple bounded matches per rule/file
 - [x] missing-lockfile limitations are deduplicated
 - [x] README and docs accurately reflect the implementation after the fixes
+
+## M15: Network Boundaries, Registry Deltas, Workspace Parity, And Analysis History
+
+Status: completed on 2026-05-19.
+
+Source:
+
+- Remaining pending items after M14, ordered by severity.
+- User request to keep historical track of analysis trends.
+
+High severity:
+
+- Private/internal network access must not happen simply because a registry appears in `preview.trustedRegistries`.
+- Registry and tarball fetches must block insecure URLs, localhost, loopback, link-local, multicast, private IPv4, and private/ULA IPv6 unless explicitly allowed.
+- Tokens must never be attached when network policy blocks a request.
+
+Medium severity:
+
+- `registryChanges` must represent true operation-level registry drift for an existing package.
+- New packages from non-default trusted registries must use a dedicated risk reason, not `registryChanges`.
+- Existing non-default registry origins unrelated to the current operation remain baseline observations.
+
+Medium/Low severity:
+
+- Workspace attribution must be normalized where each package manager lockfile exposes enough information.
+- npm lockfile paths such as `packages/app/node_modules/pkg` expose workspace/project path.
+- pnpm importer mapping must preserve multiple workspace importers.
+- Yarn classic attribution is explicitly marked as `unattributed` when the lockfile lacks workspace context.
+
+Product addition:
+
+- Add local summary-only analysis history.
+- Default path: `~/.config/protaction/history.ndjson`.
+- History records preview, detect, and guard/shim runtime decisions.
+- History must avoid tokens, credentials, script command bodies, full env, and credential-bearing URLs.
+
+Done when:
+
+- [x] config supports `preview.allowPrivateRegistryNetworks` and `preview.allowedRegistryHosts`
+- [x] default network policy blocks private/internal registry networks
+- [x] insecure registry URLs are blocked before fetch
+- [x] private network registry URLs are blocked before fetch
+- [x] tokens are not sent when network policy blocks a request
+- [x] stable reason ids exist for private network block, insecure registry block, and DNS resolution failure
+- [x] `registryChanges` is populated only for operation-level registry drift on existing requested packages
+- [x] new packages from non-default trusted registries use `registry.non_default.new`
+- [x] baseline non-default registries remain baseline observations for unrelated operations
+- [x] npm workspace/project path attribution is derived from lockfile package paths
+- [x] pnpm importer mapping preserves multiple importers for a shared package
+- [x] Yarn classic unsupported workspace attribution is explicit and stable
+- [x] output and JSON preserve workspace/project path attribution
+- [x] `audit` config supports enabled, path, retention days, and summary detail
+- [x] preview, detect, and guard decisions append summary history events
+- [x] `protaction history --json`, `--limit`, and `clear` are implemented
+- [x] history redacts credentials and does not persist script command bodies
+- [x] retention pruning removes events older than configured retention
+- [x] tests cover network, registry delta, workspace attribution, and history behavior
+- [x] README and docs describe network boundaries, registry delta semantics, workspace attribution, and analysis history

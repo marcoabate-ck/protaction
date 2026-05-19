@@ -3,6 +3,7 @@ import { loadConfig } from "../../config/loader.js";
 import type { DetectionSeverity } from "../../config/types.js";
 import { renderDetectHuman, renderDetectJson } from "../../detection/render.js";
 import { scanProject } from "../../detection/scanner.js";
+import { recordDetectHistory } from "../../audit/history.js";
 import type { DetectionFinding } from "../../detection/types.js";
 import { ExitCodes } from "../../shared/exit-codes.js";
 import type { CliContext } from "../../cli/context.js";
@@ -35,6 +36,7 @@ export async function runDetectCommand(args: readonly string[], context: CliCont
     exclude
   });
   const blocked = hasBlockingFinding(result.findings, loadedConfig.config.detect.blockSeverity);
+  recordDetectHistory(loadedConfig.config, context.homeDir, result, blocked);
 
   return {
     exitCode: blocked ? ExitCodes.failure : ExitCodes.success,

@@ -1,4 +1,5 @@
 import readline from "node:readline/promises";
+import { homedir } from "node:os";
 
 export interface CliContext {
   readonly cwd: string;
@@ -11,6 +12,7 @@ export interface CliContext {
 export function createProcessCliContext(): CliContext {
   return {
     cwd: process.cwd(),
+    homeDir: homedir(),
     env: process.env,
     isInteractive: process.stdin.isTTY === true && process.stdout.isTTY === true,
     prompt: async (question: string): Promise<string> => {

@@ -54,7 +54,9 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
     : currentPackageCount;
   const limitations = [...snapshot.limitations];
   const accuracyOptions = {
-    trustedRegistries: loadedConfig.config.preview.trustedRegistries
+    trustedRegistries: loadedConfig.config.preview.trustedRegistries,
+    allowPrivateRegistryNetworks: loadedConfig.config.preview.allowPrivateRegistryNetworks,
+    allowedRegistryHosts: loadedConfig.config.preview.allowedRegistryHosts
   };
   const inspectedSnapshotPackages = await enrichPackagesForAccuracy(
     snapshot.packages,
@@ -75,7 +77,8 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
   const baselineObservations = snapshot.lockfileReliability === "authoritative"
     ? detectBaselineObservations(inspectedSnapshotPackages)
     : [];
-  const registryChanges: readonly RegistryChange[] = [];
+  const registryChanges = detectRegistryChanges(snapshot.packages, inspectedSnapshotPackages, requestedDependencies);
+  const newNonDefaultRegistryPackages = detectNewNonDefaultRegistryPackages(inspectedExplicitPackages);
   const scriptsAdded = detectLifecycleScriptChanges(
     [
       ...inspectedSnapshotPackages.filter((item) => requestedDependencies.some((dependency) => dependency.name === item.name)),
@@ -98,7 +101,8 @@ export async function buildStaticPackageManagerPreviewPlan(options: BuildStaticP
     scriptsAdded,
     finalLimitations,
     snapshot.lockfileReliability,
-    accuracyDegraded
+    accuracyDegraded,
+    newNonDefaultRegistryPackages
   );
   const risk = scoreRisk({
     thresholds: loadedConfig.config.risk.thresholds,
@@ -324,6 +328,34 @@ function detectCurrentNonDefaultRegistries(
     .sort((left, right) => left.packageName.localeCompare(right.packageName));
 }
 
+function detectRegistryChanges(
+  baselinePackages: readonly NormalizedPackage[],
+  inspectedPackages: readonly NormalizedPackage[],
+  requestedDependencies: readonly DependencyAddition[]
+): readonly RegistryChange[] {
+  const requestedNames = new Set(requestedDependencies.map((dependency) => dependency.name));
+  return inspectedPackages
+    .filter((item) => requestedNames.has(item.name))
+    .flatMap((item) => {
+      const before = baselinePackages.find((baseline) => baseline.name === item.name && baseline.version === item.version);
+      if (before?.resolved === undefined || item.resolved === undefined) {
+        return [];
+      }
+
+      const from = registryOrigin(before.resolved);
+      const to = registryOrigin(item.resolved);
+      return from === to ? [] : [{ packageName: item.name, from, to }];
+    })
+    .sort((left, right) => left.packageName.localeCompare(right.packageName));
+}
+
+function detectNewNonDefaultRegistryPackages(packages: readonly NormalizedPackage[]): readonly DependencyAddition[] {
+  return packages
+    .filter((item) => item.resolved !== undefined && registryOrigin(item.resolved) !== defaultRegistry)
+    .map((item) => ({ name: item.name, version: item.version }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
 function registryOrigin(resolved: string): string {
   try {
     const url = new URL(resolved);
@@ -473,7 +505,8 @@ function buildScoringReasons(
   scriptsAdded: readonly LifecycleScriptChange[],
   limitations: readonly string[],
   lockfileReliability: LockfileReliability,
-  accuracyDegraded: boolean
+  accuracyDegraded: boolean,
+  newNonDefaultRegistryPackages: readonly DependencyAddition[]
 ): readonly RiskReason[] {
   return [
     ...newDirectDependencies.map((dependency) =>
@@ -491,6 +524,9 @@ function buildScoringReasons(
     ...limitations.flatMap((limitation) => specificReasonForLimitation(limitation)),
     ...registryChanges.map((change) =>
       reason(ScoringReasonIds.registryChanged, 30, `${change.packageName} ${change.from} -> ${change.to}`)
+    ),
+    ...newNonDefaultRegistryPackages.map((dependency) =>
+      reason(ScoringReasonIds.nonDefaultRegistryNew, 25, `${dependency.name}@${dependency.version}`)
     ),
     ...scriptsAdded.map((script) =>
       reason(lifecycleReasonId(script.source), 25, `${script.packageName}@${script.version} ${script.script}`)
@@ -517,6 +553,18 @@ function lifecycleReasonId(source: LifecycleScriptChange["source"]): string {
 }
 
 function specificReasonForLimitation(limitation: string): readonly RiskReason[] {
+  if (limitation.includes("Registry private_blocked") || limitation.includes("Tarball private_blocked")) {
+    return [reason(ScoringReasonIds.previewNetworkPrivateBlocked, 50, limitation)];
+  }
+
+  if (limitation.includes("Registry insecure") || limitation.includes("Tarball insecure")) {
+    return [reason(ScoringReasonIds.previewNetworkInsecureRegistryBlocked, 50, limitation)];
+  }
+
+  if (limitation.includes("dns_resolution_failed")) {
+    return [reason(ScoringReasonIds.previewNetworkDnsResolutionFailed, 30, limitation)];
+  }
+
   if (limitation.includes("Registry untrusted")) {
     return [reason(ScoringReasonIds.previewRegistryUntrusted, 40, limitation)];
   }

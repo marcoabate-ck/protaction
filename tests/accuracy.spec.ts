@@ -181,6 +181,87 @@ describe("preview accuracy levels", () => {
     }));
   });
 
+  it("derives npm workspace path attribution from lockfile package paths", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "protaction-accuracy-npm-workspace-"));
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ workspaces: ["packages/*"] }));
+    writeFileSync(join(cwd, "package-lock.json"), JSON.stringify({
+      lockfileVersion: 3,
+      packages: {
+        "": {},
+        "packages/app/node_modules/scripted": {
+          version: "1.0.0",
+          resolved: "https://registry.npmjs.org/scripted/-/scripted-1.0.0.tgz",
+          scripts: { postinstall: "node install.js" }
+        }
+      }
+    }));
+
+    const plan = await buildNpmPreviewPlan({
+      cwd,
+      commandArgs: ["install"],
+      actor: { kind: "human" },
+      interactive: true
+    });
+
+    expect(plan.baselineObservations).toContainEqual(expect.objectContaining({
+      packageName: "scripted",
+      workspace: "packages/app"
+    }));
+  });
+
+  it("keeps all pnpm importers for packages shared by workspaces", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "protaction-accuracy-pnpm-workspaces-"));
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { scripted: "^1.0.0" } }));
+    writeFileSync(join(cwd, "pnpm-lock.yaml"), [
+      "lockfileVersion: '9.0'",
+      "importers:",
+      "  apps/a:",
+      "    dependencies:",
+      "      scripted:",
+      "        specifier: ^1.0.0",
+      "        version: 1.0.0",
+      "  apps/b:",
+      "    dependencies:",
+      "      scripted:",
+      "        specifier: ^1.0.0",
+      "        version: 1.0.0",
+      "packages:",
+      "  /scripted@1.0.0:",
+      "    resolution:",
+      "      integrity: sha512-test",
+      "      tarball: https://registry.npmjs.org/scripted/-/scripted-1.0.0.tgz",
+      "    scripts:",
+      "      postinstall: node install.js"
+    ].join("\n"));
+
+    const plan = await buildPnpmPreviewPlan({
+      cwd,
+      commandArgs: ["install"],
+      actor: { kind: "human" },
+      interactive: true
+    });
+
+    expect(plan.baselineObservations).toContainEqual(expect.objectContaining({
+      packageName: "scripted",
+      workspace: "apps/a,apps/b"
+    }));
+  });
+
+  it("marks Yarn classic workspace attribution as unattributed", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "protaction-accuracy-yarn-workspace-"));
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { scripted: "^1.0.0" } }));
+    writeFileSync(join(cwd, "yarn.lock"), "scripted@^1.0.0:\n  version \"1.0.0\"\n  resolved \"https://npm.example.invalid/scripted/-/scripted-1.0.0.tgz\"\n");
+
+    const plan = await buildYarnPreviewPlan({
+      cwd,
+      commandArgs: ["install", "scripted@1.0.0"],
+      actor: { kind: "human" },
+      interactive: true
+    });
+
+    expect(JSON.stringify(plan)).toContain("unattributed");
+  });
+
   it("separates Yarn Berry as unsupported", async () => {
     const cwd = mkdtempSync(join(tmpdir(), "protaction-accuracy-yarn-"));
     writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { scripted: "^1.0.0" } }));
@@ -217,11 +298,54 @@ describe("preview accuracy levels", () => {
     expect(plan.risk.reasons.map((reason) => reason.id)).toContain("preview.registry.untrusted");
   });
 
+  it("blocks trusted private network registry hosts unless explicitly allowed", async () => {
+    process.env.NODE_AUTH_TOKEN = "private-network-token";
+    const cwd = createNpmFixture({
+      accuracy: "intermediate",
+      trustedRegistries: ["https://127.0.0.1"],
+      tarballUrl: "https://127.0.0.1/scripted/-/scripted-1.0.3.tgz",
+      version: "1.0.3"
+    });
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({}));
+
+    const plan = await buildNpmPreviewPlan({
+      cwd,
+      commandArgs: ["install", "scripted@1.0.3"],
+      actor: { kind: "human" },
+      interactive: true
+    });
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(JSON.stringify(plan)).not.toContain("private-network-token");
+    expect(plan.risk.reasons.map((reason) => reason.id)).toContain("preview.network.private_blocked");
+  });
+
+  it("blocks insecure registry URLs before fetch", async () => {
+    const cwd = createNpmFixture({
+      accuracy: "intermediate",
+      trustedRegistries: ["http://registry.example.test"],
+      tarballUrl: "http://registry.example.test/scripted/-/scripted-1.0.3.tgz",
+      version: "1.0.3"
+    });
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({}));
+
+    const plan = await buildNpmPreviewPlan({
+      cwd,
+      commandArgs: ["install", "scripted@1.0.3"],
+      actor: { kind: "human" },
+      interactive: true
+    });
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(plan.risk.reasons.map((reason) => reason.id)).toContain("preview.network.insecure_registry_blocked");
+  });
+
   it("uses explicit trusted private registry origins and redacts auth tokens", async () => {
     process.env.NODE_AUTH_TOKEN = "top-secret-token";
     const cwd = createNpmFixture({
       accuracy: "intermediate",
       trustedRegistries: ["https://registry.example.test"],
+      allowedRegistryHosts: ["registry.example.test"],
       tarballUrl: "https://user:top-secret-token@registry.example.test/scripted/-/scripted-1.0.3.tgz",
       version: "1.0.3"
     });
@@ -242,6 +366,61 @@ describe("preview accuracy levels", () => {
     });
     expect(JSON.stringify(plan)).not.toContain("top-secret-token");
     expect(plan.risk.reasons.map((reason) => reason.id)).toContain("preview.registry.metadata_unavailable");
+  });
+
+  it("reports real registry changes only for existing requested packages", async () => {
+    const cwd = createNpmFixture({ accuracy: "intermediate", version: "1.0.10" });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({
+      name: "scripted",
+      version: "1.0.10",
+      dist: {
+        tarball: "https://registry.changed.test/scripted/-/scripted-1.0.10.tgz"
+      }
+    }));
+
+    const plan = await buildNpmPreviewPlan({
+      cwd,
+      commandArgs: ["install", "scripted@1.0.10"],
+      actor: { kind: "human" },
+      interactive: true
+    });
+
+    expect(plan.registryChanges).toEqual([{
+      packageName: "scripted",
+      from: "https://registry.npmjs.org",
+      to: "https://registry.changed.test"
+    }]);
+    expect(plan.risk.reasons.map((reason) => reason.id)).toContain("registry.changed");
+  });
+
+  it("scores new packages from non-default trusted registries without registryChanges", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "protaction-accuracy-non-default-new-"));
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: {} }));
+    writeFileSync(join(cwd, "package-lock.json"), JSON.stringify({ lockfileVersion: 3, packages: { "": {} } }));
+    writeFileSync(join(cwd, "protaction.config.json"), JSON.stringify({
+      preview: {
+        accuracy: "intermediate",
+        trustedRegistries: ["https://registry.example.test"],
+        allowedRegistryHosts: ["registry.example.test"]
+      }
+    }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({
+      name: "scripted",
+      version: "3.0.0",
+      dist: {
+        tarball: "https://registry.example.test/scripted/-/scripted-3.0.0.tgz"
+      }
+    }));
+
+    const plan = await buildNpmPreviewPlan({
+      cwd,
+      commandArgs: ["install", "scripted@3.0.0"],
+      actor: { kind: "human" },
+      interactive: true
+    });
+
+    expect(plan.registryChanges).toEqual([]);
+    expect(plan.risk.reasons.map((reason) => reason.id)).toContain("registry.non_default.new");
   });
 
   it("caches registry metadata across previews", async () => {
@@ -560,6 +739,7 @@ function createNpmFixture(options: {
   readonly version?: string;
   readonly lockfileName?: "package-lock.json" | "npm-shrinkwrap.json";
   readonly trustedRegistries?: readonly string[];
+  readonly allowedRegistryHosts?: readonly string[];
 } = {}): string {
   const cwd = mkdtempSync(join(tmpdir(), "protaction-accuracy-"));
   const version = options.version ?? "1.0.0";
@@ -587,7 +767,8 @@ function createNpmFixture(options: {
     writeFileSync(join(cwd, "protaction.config.json"), JSON.stringify({
       preview: {
         accuracy: options.accuracy,
-        ...(options.trustedRegistries === undefined ? {} : { trustedRegistries: options.trustedRegistries })
+        ...(options.trustedRegistries === undefined ? {} : { trustedRegistries: options.trustedRegistries }),
+        ...(options.allowedRegistryHosts === undefined ? {} : { allowedRegistryHosts: options.allowedRegistryHosts })
       }
     }));
   }

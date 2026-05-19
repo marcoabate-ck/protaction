@@ -36,6 +36,14 @@ protaction preview yarn install
 protaction preview --allow-executable-config npm install
 ```
 
+Primary history commands:
+
+```sh
+protaction history --json
+protaction history --limit 10
+protaction history clear
+```
+
 Primary codebase detection command:
 
 ```sh
@@ -227,7 +235,9 @@ Agent policy:
 ! codex requires human review for new direct dependencies
 ```
 
-Current preview reports non-default registries already present in the lockfile as baseline observations. `registryChanges` is reserved for true operation-level registry drift.
+Current preview reports non-default registries already present in the lockfile as baseline observations. `registryChanges` is used for true operation-level registry drift on existing requested packages.
+
+`protaction history` reads local summary-only analysis history. `clear` removes the local history file.
 
 Lifecycle scripts should be shown separately, especially when they are new, removed, changed, or not covered by configuration:
 

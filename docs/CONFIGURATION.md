@@ -126,6 +126,8 @@ export default defineConfig({
     mode: "interactive",
     accuracy: "basic",
     trustedRegistries: ["https://registry.npmjs.org"],
+    allowPrivateRegistryNetworks: false,
+    allowedRegistryHosts: [],
     failClosed: true,
     blockOnNewLifecycleScripts: true,
     blockIfPublishedWithin: "1h",
@@ -189,6 +191,11 @@ export default defineConfig({
         reason: "Remote shell execution"
       }
     ]
+  },
+  audit: {
+    enabled: true,
+    retentionDays: 90,
+    detail: "summary"
   }
 });
 ```
@@ -210,6 +217,8 @@ export default defineConfig({
     "mode": "interactive",
     "accuracy": "basic",
     "trustedRegistries": ["https://registry.npmjs.org"],
+    "allowPrivateRegistryNetworks": false,
+    "allowedRegistryHosts": [],
     "failClosed": true,
     "blockOnNewLifecycleScripts": true,
     "blockIfPublishedWithin": "1h",
@@ -265,6 +274,11 @@ export default defineConfig({
         "reason": "Remote shell execution"
       }
     ]
+  },
+  "audit": {
+    "enabled": true,
+    "retentionDays": 90,
+    "detail": "summary"
   }
 }
 ```
@@ -280,6 +294,12 @@ export default defineConfig({
 `preview.trustedRegistries` controls which registry origins Protaction may contact during `intermediate` and `advanced` preview. The default trusted registry is `https://registry.npmjs.org`. Add private registries explicitly before using authenticated higher-accuracy preview against them.
 
 Higher accuracy levels can use network access. Protaction sends `NPM_TOKEN` or `NODE_AUTH_TOKEN` as a bearer token only to trusted registry or tarball origins, and redacts tokens from output, errors, and cache keys.
+
+Network policy remains defensive even for trusted registries:
+
+- `preview.allowPrivateRegistryNetworks: false` blocks localhost, loopback, link-local, multicast, private IPv4, and private/ULA IPv6 by default.
+- `preview.allowedRegistryHosts` bypasses private-network checks for specific hostnames.
+- insecure `http://` registry and tarball URLs are blocked before fetch.
 
 If the configured accuracy cannot be achieved and `preview.failClosed` is enabled, CI and non-interactive guard runs fail closed.
 
@@ -301,6 +321,8 @@ preview:
   accuracy: basic
   trustedRegistries:
     - https://registry.npmjs.org
+  allowPrivateRegistryNetworks: false
+  allowedRegistryHosts: []
   failClosed: true
   blockOnNewLifecycleScripts: true
   blockIfPublishedWithin: 1h
@@ -353,7 +375,22 @@ scripts:
   block:
     - commandPattern: "curl * | sh"
       reason: Remote shell execution
+audit:
+  enabled: true
+  retentionDays: 90
+  detail: summary
 ```
+
+## Analysis History
+
+`audit` controls local summary-only analysis history.
+
+- Default path: `~/.config/protaction/history.ndjson`
+- `audit.enabled: true` records preview, detect, and guard decision summaries.
+- `audit.retentionDays: 90` prunes old events during writes.
+- `audit.detail: "summary"` is the only supported detail level.
+
+History events include timestamp, command kind, package manager, actor, score, policy decision, required action, reason ids, counts, accuracy, and degradation status. They do not include script command bodies, full environment variables, tokens, or credential-bearing URLs.
 
 ## Policy Concepts
 

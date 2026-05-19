@@ -16,6 +16,8 @@ export interface PreviewConfig {
   readonly mode: "interactive" | "non-interactive";
   readonly accuracy: PreviewAccuracy;
   readonly trustedRegistries: readonly string[];
+  readonly allowPrivateRegistryNetworks: boolean;
+  readonly allowedRegistryHosts: readonly string[];
   readonly failClosed: boolean;
   readonly blockOnNewLifecycleScripts: boolean;
   readonly blockIfPublishedWithin: string;
@@ -76,6 +78,13 @@ export interface ScriptsConfig {
   readonly block: readonly ScriptBlockPolicy[];
 }
 
+export interface AuditConfig {
+  readonly enabled: boolean;
+  readonly path?: string;
+  readonly retentionDays: number;
+  readonly detail: "summary";
+}
+
 export interface ProtactionConfig {
   readonly schemaVersion: 1;
   readonly mode: OperatingMode;
@@ -85,6 +94,7 @@ export interface ProtactionConfig {
   readonly agents: Readonly<Record<string, AgentPolicyConfig>>;
   readonly detect: DetectConfig;
   readonly scripts: ScriptsConfig;
+  readonly audit: AuditConfig;
 }
 
 export type PartialProtactionConfig = DeepPartial<ProtactionConfig>;

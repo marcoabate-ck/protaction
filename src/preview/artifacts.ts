@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
+import { lookup } from "node:dns/promises";
 import { existsSync, readFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { parse as parseYaml } from "yaml";
@@ -51,6 +53,8 @@ const maxPackageJsonBytes = 2 * 1024 * 1024;
 
 export interface AccuracyInspectionOptions {
   readonly trustedRegistries: readonly string[];
+  readonly allowPrivateRegistryNetworks: boolean;
+  readonly allowedRegistryHosts: readonly string[];
 }
 
 export function clearPreviewArtifactCaches(): void {
@@ -114,8 +118,8 @@ function readNpmSnapshot(cwd: string): ProjectPreviewSnapshot {
   const packageLockPath = join(cwd, "package-lock.json");
   const shrinkwrapPath = join(cwd, "npm-shrinkwrap.json");
   const packages = Object.entries(snapshot.lockfile?.packages ?? {})
-    .filter(([path]) => path.startsWith("node_modules/"))
-    .map(([path, item]) => normalizeNpmLockPackage(packageNameFromNodeModulesPath(path), item));
+    .filter(([path]) => path.includes("node_modules/"))
+    .map(([path, item]) => normalizeNpmLockPackage(packageNameFromNodeModulesPath(path), item, workspaceFromNpmLockPath(path)));
 
   return {
     manifest: snapshot.manifest,
@@ -211,7 +215,7 @@ function readYarnSnapshot(cwd: string): ProjectPreviewSnapshot {
   };
 }
 
-function normalizeNpmLockPackage(name: string, item: NpmLockPackage): NormalizedPackage {
+function normalizeNpmLockPackage(name: string, item: NpmLockPackage, workspace: string | undefined): NormalizedPackage {
   return {
     name,
     version: item.version ?? "unknown",
@@ -219,7 +223,8 @@ function normalizeNpmLockPackage(name: string, item: NpmLockPackage): Normalized
     integrity: item.integrity,
     scripts: filterLifecycleScripts(item.scripts),
     hasInstallScript: item.hasInstallScript,
-    source: "lockfile"
+    source: "lockfile",
+    workspace
   };
 }
 
@@ -239,7 +244,7 @@ function parsePnpmPackages(value: unknown): readonly NormalizedPackage[] {
       scripts: filterLifecycleScripts(isRecord(item.scripts) ? stringifyRecord(item.scripts) : undefined),
       hasInstallScript: item.requiresBuild === true,
       source: "lockfile",
-      workspace: workspaceForPackage(value, identity.name)
+      workspace: workspacesForPackage(value, identity.name)
     };
   });
 }
@@ -265,7 +270,8 @@ function parseYarnClassicPackages(content: string): readonly NormalizedPackage[]
       version,
       resolved: matchYarnField(block, "resolved"),
       integrity: matchYarnField(block, "integrity"),
-      source: "lockfile"
+      source: "lockfile",
+      workspace: "unattributed"
     });
   }
 
@@ -273,7 +279,7 @@ function parseYarnClassicPackages(content: string): readonly NormalizedPackage[]
 }
 
 async function fetchRegistryMetadata(item: NormalizedPackage, options: AccuracyInspectionOptions): Promise<RegistryMetadataResult> {
-  const metadataUrl = registryMetadataUrl(item, options.trustedRegistries);
+  const metadataUrl = await registryMetadataUrl(item, options);
   if ("error" in metadataUrl) {
     return { error: metadataUrl.error, cacheHit: false };
   }
@@ -286,7 +292,7 @@ async function fetchRegistryMetadata(item: NormalizedPackage, options: AccuracyI
 
   try {
     const response = await fetch(metadataUrl.url, {
-      headers: authHeaders(metadataUrl.url, options.trustedRegistries),
+      headers: authHeaders(metadataUrl.url, options),
       signal: AbortSignal.timeout(requestTimeoutMs)
     });
     if (!response.ok) {
@@ -365,20 +371,20 @@ async function inspectTarball(item: NormalizedPackage, options: AccuracyInspecti
     return { error: `Tarball unavailable for ${item.name}@${item.version}: no resolved URL.`, cacheHit: false };
   }
 
-  const trustedResolved = trustedUrl(item.resolved, options.trustedRegistries);
-  if (trustedResolved === undefined) {
-    return { error: `Tarball untrusted for ${item.name}@${item.version}: ${redactSecrets(item.resolved)} is not in preview.trustedRegistries.`, cacheHit: false };
+  const trustedResolved = await trustedUrl(item.resolved, options);
+  if (isTrustedUrlError(trustedResolved)) {
+    return { error: `Tarball ${trustedResolved.errorKind} for ${item.name}@${item.version}: ${trustedResolved.message}`, cacheHit: false };
   }
 
-  const key = `${sanitizeCacheKey(trustedResolved)}\u0000${item.integrity ?? ""}`;
+  const key = `${sanitizeCacheKey(trustedResolved.url)}\u0000${item.integrity ?? ""}`;
   const cached = tarballInspectionCache.get(key);
   if (cached !== undefined) {
     return { ...cached, cacheHit: true };
   }
 
   try {
-    const response = await fetch(trustedResolved, {
-      headers: authHeaders(trustedResolved, options.trustedRegistries),
+    const response = await fetch(trustedResolved.url, {
+      headers: authHeaders(trustedResolved.url, options),
       signal: AbortSignal.timeout(requestTimeoutMs)
     });
     if (!response.ok) {
@@ -404,7 +410,7 @@ async function inspectTarball(item: NormalizedPackage, options: AccuracyInspecti
       packageInfo: {
         name: packageJson.name ?? item.name,
         version: packageJson.version ?? item.version,
-        resolved: trustedResolved,
+        resolved: trustedResolved.url,
         integrity: item.integrity,
         scripts: filterLifecycleScripts(packageJson.scripts),
         source: "tarball",
@@ -418,10 +424,10 @@ async function inspectTarball(item: NormalizedPackage, options: AccuracyInspecti
   }
 }
 
-function registryMetadataUrl(item: NormalizedPackage, trustedRegistries: readonly string[]): { readonly url: string } | { readonly error: string } {
+async function registryMetadataUrl(item: NormalizedPackage, options: AccuracyInspectionOptions): Promise<{ readonly url: string } | { readonly error: string }> {
   const encodedName = item.name.startsWith("@") ? item.name.replace("/", "%2F") : item.name;
   const versionPath = item.version === "unknown" ? "" : `/${encodeURIComponent(item.version)}`;
-  const baseRegistry = registryForPackage(item, trustedRegistries);
+  const baseRegistry = await registryForPackage(item, options);
   if ("error" in baseRegistry) {
     return baseRegistry;
   }
@@ -429,33 +435,107 @@ function registryMetadataUrl(item: NormalizedPackage, trustedRegistries: readonl
   return { url: `${baseRegistry.url}/${encodedName}${versionPath}` };
 }
 
-function registryForPackage(item: NormalizedPackage, trustedRegistries: readonly string[]): { readonly url: string } | { readonly error: string } {
+async function registryForPackage(item: NormalizedPackage, options: AccuracyInspectionOptions): Promise<{ readonly url: string } | { readonly error: string }> {
   if (item.resolved !== undefined) {
-    const trustedResolved = trustedUrl(item.resolved, trustedRegistries);
-    if (trustedResolved === undefined) {
-      return { error: `Registry untrusted for ${item.name}@${item.version}: ${redactSecrets(item.resolved)} is not in preview.trustedRegistries.` };
+    const trustedResolved = await trustedUrl(item.resolved, options);
+  if (isTrustedUrlError(trustedResolved)) {
+      return { error: `Registry ${trustedResolved.errorKind} for ${item.name}@${item.version}: ${trustedResolved.message}` };
     }
 
-    return { url: originWithoutCredentials(trustedResolved) ?? "https://registry.npmjs.org" };
+    return { url: originWithoutCredentials(trustedResolved.url) ?? "https://registry.npmjs.org" };
   }
 
-  const firstTrusted = trustedRegistryOrigins(trustedRegistries)[0] ?? "https://registry.npmjs.org";
+  const firstTrusted = trustedRegistryOrigins(options.trustedRegistries)[0] ?? "https://registry.npmjs.org";
+  const trusted = await trustedUrl(firstTrusted, options);
+  if (isTrustedUrlError(trusted)) {
+    return { error: `Registry ${trusted.errorKind} for ${item.name}@${item.version}: ${trusted.message}` };
+  }
+
   return { url: firstTrusted };
 }
 
-function trustedUrl(value: string, trustedRegistries: readonly string[]): string | undefined {
+type TrustedUrlResult =
+  | { readonly url: string }
+  | { readonly errorKind: "untrusted" | "insecure" | "private_blocked" | "dns_resolution_failed"; readonly message: string };
+
+function isTrustedUrlError(value: TrustedUrlResult): value is Extract<TrustedUrlResult, { readonly errorKind: string }> {
+  return "errorKind" in value;
+}
+
+async function trustedUrl(value: string, options: AccuracyInspectionOptions): Promise<TrustedUrlResult> {
   try {
     const url = new URL(value);
-    if (!trustedRegistryOrigins(trustedRegistries).includes(url.origin)) {
-      return undefined;
+    if (url.protocol !== "https:") {
+      return { errorKind: "insecure", message: `${redactSecrets(value)} does not use https.` };
+    }
+
+    if (!trustedRegistryOrigins(options.trustedRegistries).includes(url.origin)) {
+      return { errorKind: "untrusted", message: `${redactSecrets(value)} is not in preview.trustedRegistries.` };
+    }
+
+    const hostPolicy = await validateRegistryHost(url.hostname, options);
+    if (hostPolicy !== null) {
+      return hostPolicy;
     }
 
     url.username = "";
     url.password = "";
-    return url.toString();
+    return { url: url.toString() };
   } catch {
-    return undefined;
+    return { errorKind: "untrusted", message: `${redactSecrets(value)} is not a valid registry URL.` };
   }
+}
+
+async function validateRegistryHost(hostname: string, options: AccuracyInspectionOptions): Promise<TrustedUrlResult | null> {
+  const normalized = hostname.toLowerCase();
+  if (options.allowPrivateRegistryNetworks || options.allowedRegistryHosts.includes(normalized)) {
+    return null;
+  }
+
+  if (normalized === "registry.npmjs.org") {
+    return null;
+  }
+
+  const literalKind = privateAddressKind(normalized);
+  if (literalKind !== null) {
+    return { errorKind: "private_blocked", message: `${hostname} resolves to a blocked ${literalKind} address.` };
+  }
+
+  if (normalized === "localhost" || normalized.endsWith(".localhost")) {
+    return { errorKind: "private_blocked", message: `${hostname} resolves to a blocked local address.` };
+  }
+
+  try {
+    const addresses = await lookup(hostname, { all: true });
+    const blocked = addresses.find((address) => privateAddressKind(address.address) !== null);
+    if (blocked !== undefined) {
+      return { errorKind: "private_blocked", message: `${hostname} resolves to blocked ${blocked.address}.` };
+    }
+  } catch (error) {
+    return { errorKind: "dns_resolution_failed", message: `${hostname} could not be resolved: ${error instanceof Error ? error.message : String(error)}.` };
+  }
+
+  return null;
+}
+
+function privateAddressKind(value: string): string | null {
+  const ipVersion = isIP(value);
+  if (ipVersion === 4) {
+    const [a = 0, b = 0] = value.split(".").map((part) => Number.parseInt(part, 10));
+    if (a === 10 || a === 127 || a === 0 || a >= 224) return "private";
+    if (a === 172 && b >= 16 && b <= 31) return "private";
+    if (a === 192 && b === 168) return "private";
+    if (a === 169 && b === 254) return "link-local";
+  }
+
+  if (ipVersion === 6) {
+    const normalized = value.toLowerCase();
+    if (normalized === "::1" || normalized.startsWith("fc") || normalized.startsWith("fd") || normalized.startsWith("fe80:") || normalized.startsWith("ff")) {
+      return "private";
+    }
+  }
+
+  return null;
 }
 
 function trustedRegistryOrigins(trustedRegistries: readonly string[]): readonly string[] {
@@ -475,11 +555,7 @@ function originWithoutCredentials(value: string): string | undefined {
   }
 }
 
-function authHeaders(url: string, trustedRegistries: readonly string[]): HeadersInit {
-  if (trustedUrl(url, trustedRegistries) === undefined) {
-    return {};
-  }
-
+function authHeaders(_url: string, _options: AccuracyInspectionOptions): HeadersInit {
   const token = process.env.NPM_TOKEN ?? process.env.NODE_AUTH_TOKEN;
   return token === undefined || token.length === 0 ? {} : { authorization: `Bearer ${token}` };
 }
@@ -571,6 +647,16 @@ function packageNameFromNodeModulesPath(path: string): string {
   const marker = "node_modules/";
   const index = path.lastIndexOf(marker);
   return index === -1 ? path : path.slice(index + marker.length);
+}
+
+function workspaceFromNpmLockPath(path: string): string | undefined {
+  const marker = "/node_modules/";
+  const index = path.lastIndexOf(marker);
+  if (index <= 0) {
+    return undefined;
+  }
+
+  return path.slice(0, index);
 }
 
 function verifyIntegrity(buffer: Buffer, integrity: string | undefined): boolean | undefined {
@@ -667,11 +753,12 @@ function cacheTarballResult(key: string, result: TarballInspectionResult): Tarba
   return result;
 }
 
-function workspaceForPackage(value: unknown, packageName: string): string | undefined {
+function workspacesForPackage(value: unknown, packageName: string): string | undefined {
   if (!isRecord(value) || !isRecord(value.importers)) {
     return undefined;
   }
 
+  const workspaces: string[] = [];
   for (const [workspace, rawImporter] of Object.entries(value.importers)) {
     if (!isRecord(rawImporter)) {
       continue;
@@ -683,11 +770,11 @@ function workspaceForPackage(value: unknown, packageName: string): string | unde
       rawImporter.optionalDependencies
     ].filter(isRecord);
     if (dependencies.some((items) => packageName in items)) {
-      return workspace;
+      workspaces.push(workspace);
     }
   }
 
-  return undefined;
+  return workspaces.length === 0 ? undefined : workspaces.sort().join(",");
 }
 
 function stringifyRecord(value: Readonly<Record<string, unknown>>): Readonly<Record<string, string>> {

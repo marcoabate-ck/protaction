@@ -96,7 +96,7 @@ The default preview must expose the following categories as first-level sections
 
 Sections should remain stable across runs. If a category has no findings, render `none` unless compact output is explicitly requested.
 
-Current preview separates already-present lockfile risks into baseline observations. `registryChanges` is reserved for future true operation deltas and can be empty even when baseline non-default registries are reported.
+Current preview separates already-present lockfile risks into baseline observations. `registryChanges` is used only for true operation-level registry drift on existing requested packages and can be empty even when baseline non-default registries are reported.
 
 Template:
 
@@ -190,7 +190,7 @@ Show registry drift as a decision-worthy event when Protaction can compare an op
 ! package-g registry https://registry.npmjs.org -> https://npm.example.invalid
 ```
 
-Current implementation reports non-default registries already present in the lockfile as baseline observations instead of `registryChanges`.
+Non-default registries already present in the lockfile are reported as baseline observations instead of `registryChanges`.
 
 ### Dependency Graph Growth
 
@@ -372,5 +372,6 @@ It should include:
 - actor or agent policy decision
 - blocking reason when execution is denied
 - structured preview inspection metadata in JSON output, including active accuracy, fetch usage, in-memory cache mode, integrity failures, untrusted sources, and degradation reasons
+- local summary history events for preview, detect, and guard decisions when audit is enabled
 
 CI should fail when unconfigured scripts meet or exceed the configured threshold for the active mode. In `warn` mode, warning thresholds fail in CI because no confirmation can be requested.

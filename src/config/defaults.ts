@@ -25,6 +25,8 @@ export function createDefaultConfig(): ProtactionConfig {
       mode: "interactive",
       accuracy: "basic",
       trustedRegistries: ["https://registry.npmjs.org"],
+      allowPrivateRegistryNetworks: false,
+      allowedRegistryHosts: [],
       failClosed: true,
       blockOnNewLifecycleScripts: true,
       blockIfPublishedWithin: "1h",
@@ -84,6 +86,11 @@ export function createDefaultConfig(): ProtactionConfig {
           reason: "Remote shell execution"
         }
       ]
+    },
+    audit: {
+      enabled: true,
+      retentionDays: 90,
+      detail: "summary"
     }
   };
 }

@@ -15,6 +15,13 @@ describe("configuration", () => {
     expect(config.preview.failClosed).toBe(true);
     expect(config.preview.blockOnNewLifecycleScripts).toBe(true);
     expect(config.preview.trustedRegistries).toEqual(["https://registry.npmjs.org"]);
+    expect(config.preview.allowPrivateRegistryNetworks).toBe(false);
+    expect(config.preview.allowedRegistryHosts).toEqual([]);
+    expect(config.audit).toMatchObject({
+      enabled: true,
+      retentionDays: 90,
+      detail: "summary"
+    });
     expect(config.agents.default.mode).toBe("strict");
     expect(config.agents.default.requireHumanReviewForLifecycleScripts).toBe(true);
   });

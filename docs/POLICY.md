@@ -145,7 +145,7 @@ Initial deterministic reason candidates:
 - `+20`: package manager lockfile contains unexpected source URL
 - `+15`: manifest and lockfile disagree on resolved dependency
 
-Current preview reports already-present non-default registries as baseline observations rather than operation-level registry changes. Trusted-registry fetch boundaries are enforced for registry metadata and tarball inspection.
+Current preview reports already-present non-default registries as baseline observations rather than operation-level registry changes. `registryChanges` is reserved for operation-level source drift on an existing requested package. Trusted-registry and private-network fetch boundaries are enforced for registry metadata and tarball inspection.
 
 ### Script Command Signals
 

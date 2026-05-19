@@ -1,6 +1,7 @@
 import { ExitCodes, type ExitCode } from "../shared/exit-codes.js";
 import { runDetectCommand } from "../commands/detect/detect.js";
 import { runDoctorCommand } from "../commands/doctor/doctor.js";
+import { runHistoryCommand } from "../commands/history/history.js";
 import { runInitCommand } from "../commands/init/init.js";
 import { runPreviewCommand } from "../commands/preview/preview.js";
 import { runShimCommand } from "../commands/shim/shim.js";
@@ -51,6 +52,10 @@ export async function runCli(
 
   if (commandName === "preview") {
     return runPreviewCommand(commandArgs, context);
+  }
+
+  if (commandName === "history") {
+    return runHistoryCommand(commandArgs, context);
   }
 
   if (commandName === "detect") {

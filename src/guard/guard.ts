@@ -5,6 +5,8 @@ import { buildPnpmPreviewPlan } from "../preview/pnpm-preview.js";
 import { renderPreviewHuman } from "../preview/render.js";
 import { buildYarnPreviewPlan } from "../preview/yarn-preview.js";
 import { resolveRuntimeDecision } from "../decision/resolve.js";
+import { loadConfig } from "../config/loader.js";
+import { recordDecisionHistory, recordPreviewHistory } from "../audit/history.js";
 import { splitPath } from "../doctor/path.js";
 import { resolveRealPackageManagerBinary } from "../shim/resolver.js";
 import { ExitCodes } from "../shared/exit-codes.js";
@@ -46,6 +48,9 @@ export async function runGuardCommand(args: readonly string[], context: CliConte
     ci: context.env?.CI === "true",
     interactive: context.isInteractive
   });
+  const loadedConfig = await loadConfig({ cwd: context.cwd, homeDir });
+  recordPreviewHistory(loadedConfig.config, homeDir, preview);
+  recordDecisionHistory(loadedConfig.config, homeDir, runtimeDecision);
 
   if (runtimeDecision.action !== "policy-allow" && runtimeDecision.action !== "allow-once") {
     return {

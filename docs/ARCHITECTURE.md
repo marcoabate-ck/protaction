@@ -231,6 +231,8 @@ Init should prefer data-only YAML or JSON for default generation unless the user
 
 Records decisions and analysis summaries when enabled. This is useful for enterprise and CI workflows.
 
+Audit history is local, append-only NDJSON by default, and summary-only. It records analysis trend data such as risk scores, reason ids, counts, decisions, accuracy, and degradation state without persisting script bodies, full environments, tokens, or credential-bearing URLs.
+
 ## Core Domain Concepts
 
 ### Wrapped Command
@@ -247,7 +249,7 @@ The preview plan should explicitly model:
 - new transitive dependencies
 - updated packages
 - removed packages
-- registry changes when a true operation-level before/after comparison is available
+- registry changes when a true operation-level before/after comparison is available for an existing requested package
 - dependency graph size changes and anomalous growth indicators
 - added lifecycle scripts
 - removed lifecycle scripts

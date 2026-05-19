@@ -48,6 +48,16 @@ export const commandHelps: readonly CommandHelp[] = [
     ]
   },
   {
+    name: "history",
+    summary: "Inspect or clear local analysis history.",
+    usage: "protaction history [--json] [--limit <n>] [clear]",
+    options: [
+      "--json                 Emit local history as JSON.",
+      "--limit <n>            Limit returned events.",
+      "clear                  Clear local analysis history."
+    ]
+  },
+  {
     name: "shim",
     summary: "Install, inspect, or remove explicit package manager shims.",
     usage: "protaction shim [status|remove] [--npm] [--pnpm] [--yarn] [--all]",

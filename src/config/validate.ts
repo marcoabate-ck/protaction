@@ -33,6 +33,35 @@ export function validatePartialConfig(value: unknown, source: string): PartialPr
     }
   }
 
+  if (isRecord(preview) && "allowedRegistryHosts" in preview) {
+    if (!Array.isArray(preview.allowedRegistryHosts) || !preview.allowedRegistryHosts.every((item) => typeof item === "string")) {
+      throw new Error(`Config ${source} has invalid preview.allowedRegistryHosts.`);
+    }
+  }
+
+  if (isRecord(preview) && "allowPrivateRegistryNetworks" in preview && typeof preview.allowPrivateRegistryNetworks !== "boolean") {
+    throw new Error(`Config ${source} has invalid preview.allowPrivateRegistryNetworks.`);
+  }
+
+  const audit = value.audit;
+  if (isRecord(audit)) {
+    if ("enabled" in audit && typeof audit.enabled !== "boolean") {
+      throw new Error(`Config ${source} has invalid audit.enabled.`);
+    }
+
+    if ("path" in audit && typeof audit.path !== "string") {
+      throw new Error(`Config ${source} has invalid audit.path.`);
+    }
+
+    if ("retentionDays" in audit && (!Number.isInteger(audit.retentionDays) || Number(audit.retentionDays) < 0)) {
+      throw new Error(`Config ${source} has invalid audit.retentionDays.`);
+    }
+
+    if ("detail" in audit && audit.detail !== "summary") {
+      throw new Error(`Config ${source} has invalid audit.detail.`);
+    }
+  }
+
   return value as PartialProtactionConfig;
 }
 

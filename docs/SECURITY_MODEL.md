@@ -70,6 +70,7 @@ Protaction does not guarantee:
 Protaction should block or require explicit approval when:
 
 - lifecycle impact cannot be determined with sufficient confidence
+- a trusted registry or tarball URL is insecure or resolves to a private/internal network without explicit opt-in
 - the package manager command is unsupported
 - the adapter cannot safely preview the command
 - policy requires non-interactive approval but no matching rule exists
@@ -95,6 +96,7 @@ For enterprise and CI workflows, Protaction should eventually record:
 - package manager and version
 - project context
 - detected lifecycle impact
+- summary-only local analysis history, when audit is enabled
 - selected script allow/block decisions
 - detection findings
 - scanner rule versions
