@@ -43,7 +43,9 @@ export async function runDetectCommand(args: readonly string[], context: CliCont
 
   return {
     exitCode: blocked ? ExitCodes.failure : ExitCodes.success,
-    stdout: parsed.options.json ? renderDetectJson(result).trimEnd() : renderDetectHuman(result),
+    stdout: parsed.options.json ? renderDetectJson(result).trimEnd() : renderDetectHuman(result, {
+      color: shouldUseColor(context)
+    }),
     stderr: disabledWarning
   };
 }
@@ -93,6 +95,15 @@ function parseDetectOptions(args: readonly string[]): { readonly options: Detect
 
 function hasBlockingFinding(findings: readonly DetectionFinding[], threshold: DetectionSeverity): boolean {
   return findings.some((finding) => severityRank(finding.severity) >= severityRank(threshold));
+}
+
+function shouldUseColor(context: CliContext): boolean {
+  if (!context.isInteractive) {
+    return false;
+  }
+
+  const env = context.env ?? process.env;
+  return env.NO_COLOR === undefined && env.TERM !== "dumb";
 }
 
 function severityRank(severity: DetectionSeverity): number {
