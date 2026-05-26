@@ -26,6 +26,20 @@ describe("doctor", () => {
     expect(result.stdout).toContain("nvm       detected");
   });
 
+  it("renders not installed shim status once", async () => {
+    const fixture = createDoctorFixture();
+
+    const result = await runCli(["doctor"], {
+      cwd: fixture.cwd,
+      homeDir: fixture.home,
+      env: { PATH: fixture.path },
+      isInteractive: false
+    });
+
+    expect(result.exitCode).toBe(ExitCodes.success);
+    expect(result.stdout).not.toContain("not installed not installed");
+  });
+
   it("renders stable JSON diagnostics", async () => {
     const fixture = createDoctorFixture();
 
