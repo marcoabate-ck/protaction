@@ -10,7 +10,10 @@ export function renderDoctorHuman(report: DoctorReport): string {
     ),
     "",
     "Shims:",
-    ...report.shims.map((shim) => `  ${shim.name.padEnd(5)} ${shim.status.padEnd(13)} ${shim.detail}`),
+    ...report.shims.map((shim) => {
+      const detail = shim.detail === shim.status ? "" : ` ${shim.detail}`;
+      return `  ${shim.name.padEnd(5)} ${shim.status.padEnd(13)}${detail}`;
+    }),
     "",
     "Configuration:",
     `  project  ${report.configuration.project}`,
